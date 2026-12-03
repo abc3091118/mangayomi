@@ -1,0 +1,78 @@
+import 'package:mangayomi/glitch/services/live_sync/local_settings_glitch.dart';
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mangayomi/glitch/services/atomic_json_glitch.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mangayomi/repositories/db_write_queue.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
+
+final liveSyncSettingKeysGlitch = {
+  'sni_fragmentation',
+  'ignore_certificate_errors',
+  'library_update',
+  'reader_keys',
+  'page_translate',
+  'title_ocr',
+  'hide_recommendations_and_related',
+  'client.hide_chapter_number_notice',
+  for (final key in liveSyncSettingGroupsGlitch)
+    if (!liveSyncLocalSettingGroupsGlitch.contains(key)) key,
+};
+
+final liveSyncSettingsFileProviderGlitch = Provider<Future<File>>(
+  (ref) async => File(
+    '${(await getApplicationSupportDirectory()).path}/glitch_live_sync_settings.json',
+  ),
+);
+
+final liveSyncSettingsProviderGlitch =
+    AsyncNotifierProvider<LiveSyncSettingsControllerGlitch, Set<String>>(
+      LiveSyncSettingsControllerGlitch.new,
+      retry: (_, _) => null,
+    );
+
+class LiveSyncSettingsControllerGlitch extends AsyncNotifier<Set<String>> {
+  @override
+  Future<Set<String>> build() async {
+    final file = await ref.watch(liveSyncSettingsFileProviderGlitch);
+    if (!await file.exists()) return {...liveSyncSettingKeysGlitch};
+    final json = jsonDecode(await file.readAsString());
+    final enabled = json is List ? json : null;
+    final list = enabled ?? (json is Map ? json['disabled'] : null);
+    if (list is! List ||
+        list.any(
+          (key) =>
+              key != 'smooth_page_transition' &&
+              !liveSyncLocalSettingGroupsGlitch.contains(key) &&
+              !liveSyncSettingKeysGlitch.contains(key),
+        )) {
+      throw const FormatException('Invalid settings selection');
+    }
+    final keys = list
+        .cast<String>()
+        .where(liveSyncSettingKeysGlitch.contains)
+        .toSet();
+    return enabled != null ? keys : liveSyncSettingKeysGlitch.difference(keys);
+  }
+
+  final _writes = DbWriteQueue();
+  Future<void> select(String key, bool enabled) {
+    if (!liveSyncSettingKeysGlitch.contains(key)) {
+      throw ArgumentError.value(key);
+    }
+    final result = _writes.run(() async {
+      final selected = {...(state.value ?? await future)};
+      enabled ? selected.add(key) : selected.remove(key);
+      final file = await ref.read(liveSyncSettingsFileProviderGlitch);
+      await writeJsonFileGlitch(file, {
+        'disabled': liveSyncSettingKeysGlitch.difference(selected).toList()
+          ..sort(),
+      });
+      if (ref.mounted) state = AsyncData(selected);
+    });
+    return result;
+  }
+}

@@ -1,0 +1,21 @@
+name: makoto
+description: Makoto, the Glitch layer over Shiori. Re-exports Shiori and adds the fork's tokens, theme and components.
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.5
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flex_color_scheme: ^9.0.0
+  material_ui: ^1.11.0
+  shiori:
+    path: ../shiori
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

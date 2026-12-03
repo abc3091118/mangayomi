@@ -1,0 +1,390 @@
+export 'package:mangayomi/glitch/modules/reader_common/page_translate_settings_glitch.dart';
+
+import 'package:mangayomi/glitch/utils/locale_glitch.dart';
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:makoto/makoto.dart';
+import 'package:mangayomi/modules/manga/reader/providers/reader_controller_provider.dart';
+import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart';
+import 'package:mangayomi/providers/reader_state_provider.dart';
+import 'package:mangayomi/services/http/custom_extended_image_provider.dart';
+import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
+import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/crop_rect_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart';
+import 'package:mangayomi/utils/error_toast.dart';
+import 'package:mangayomi/utils/extensions/others.dart';
+import 'package:mangayomi/glitch/utils/toast_glitch.dart';
+
+class PageTranslateOverlayGlitch extends ConsumerStatefulWidget {
+  const PageTranslateOverlayGlitch({
+    super.key,
+    required this.data,
+    required this.image,
+    this.controller,
+    this.visible = true,
+  });
+  final UChapDataPreload data;
+  final ImageProvider image;
+  final SubsamplingScaleImageViewController? controller;
+  final bool visible;
+
+  @override
+  ConsumerState<PageTranslateOverlayGlitch> createState() =>
+      _PageTranslateOverlayGlitchState();
+}
+
+class _PageTranslateOverlayGlitchState
+    extends ConsumerState<PageTranslateOverlayGlitch> {
+  List<TranslatedBlockGlitch>? _blocks;
+  Rect? _crop;
+  String? _requested;
+  GlitchRequestCancellation? _cancellation;
+  TranslateStageGlitch? _stage;
+  static final _prepared = <String, Future<void>>{};
+  final _showSource = <int>{};
+  static bool _warned = false;
+  Widget? _painted;
+  List<TranslatedBlockGlitch>? _paintedBlocks;
+  Rect? _paintedCrop;
+  Size? _paintedSize;
+  int _toggle = 0, _paintedToggle = -1;
+
+  @override
+  void didUpdateWidget(covariant PageTranslateOverlayGlitch old) {
+    super.didUpdateWidget(old);
+    if (widget.data != old.data || (!widget.visible && _blocks == null)) {
+      _cancel();
+      _blocks = null;
+      _crop = null;
+      _requested = null;
+      _showSource.clear();
+    }
+  }
+
+  void _cancel() {
+    _cancellation?.cancel();
+    _cancellation = null;
+    _requested = null;
+    _stage = null;
+  }
+
+  @override
+  void dispose() {
+    _cancel();
+    super.dispose();
+  }
+
+  Future<void> _start(
+    String source,
+    String target,
+    bool crop,
+    String ocr,
+  ) async {
+    final key = '$source|$target|$crop|$ocr|${widget.data.hashCode}';
+    if (_requested == key) return;
+    _cancel();
+    final cancellation = _cancellation = GlitchRequestCancellation();
+    _blocks = null;
+    _requested = key;
+    final data = widget.data;
+    final ko = context.koGlitch;
+    final spinner = toastSpinnerGlitch(context);
+    final assistant = PageTranslateSettingGlitch.isAssistant(ocr);
+    try {
+      final supported =
+          assistant ||
+          await ref.read(pageTranslateSupportedProviderGlitch.future);
+      cancellation.throwIfCancelled();
+      if (!supported) {
+        if (!_warned) {
+          _warned = true;
+          botToast(
+            ko
+                ? '이 기기에서는 오버레이 번역을 지원하지 않습니다.'
+                : 'Overlay translation is not supported on this device.',
+            second: 5,
+          );
+        }
+        if (mounted) setState(() => _stage = TranslateStageGlitch.failed);
+        return;
+      }
+      cancellation.throwIfCancelled();
+      final path =
+          await data.getLocalFilePath ??
+          (await loadImageFileGlitch(widget.image))?.path;
+      cancellation.throwIfCancelled();
+      if (path == null) {
+        if (mounted) setState(() => _stage = TranslateStageGlitch.failed);
+        return;
+      }
+      final cropRect = crop ? await cropRectGlitch(path) : null;
+      cancellation.throwIfCancelled();
+      if (mounted && widget.data == data && _requested == key) _crop = cropRect;
+      final pair = '$source|$target';
+      if (!assistant && !_prepared.containsKey(pair)) {
+        final dismiss = botToast(
+          ko ? '번역 모델 준비 중' : 'Preparing translation model',
+          second: 600,
+          leading: spinner,
+        );
+        _prepared[pair] = prepareTranslateGlitch(
+          source,
+          target,
+        ).whenComplete(dismiss);
+        try {
+          await _prepared[pair];
+          cancellation.throwIfCancelled();
+          botToast(ko ? '번역 모델 준비 완료' : 'Translation model ready', second: 3);
+        } catch (error) {
+          if (error is! GlitchRequestCancelled) _prepared.remove(pair);
+          rethrow;
+        }
+      } else if (!assistant) {
+        await _prepared[pair];
+      }
+      cancellation.throwIfCancelled();
+      final manga = data.chapter?.manga.value;
+      final blocks = await translatePageGlitch(
+        path,
+        source: source,
+        target: target,
+        ocr: ocr,
+        cancellation: cancellation,
+        series: manga == null ? null : '${manga.source}/${manga.name}',
+        chapter: data.chapter?.name,
+        page: data.pageIndex ?? data.index,
+        onStage: (stage) {
+          if (mounted && widget.data == data && _requested == key) {
+            setState(() => _stage = translateStageFromGlitch(stage));
+          }
+        },
+      );
+      if (mounted && widget.data == data && _requested == key) {
+        setState(() {
+          _blocks = blocks;
+          _stage = TranslateStageGlitch.ready;
+        });
+      }
+    } catch (error) {
+      if (error is GlitchRequestCancelled ||
+          !mounted ||
+          widget.data != data ||
+          _requested != key) {
+        return;
+      }
+      setState(() => _stage = TranslateStageGlitch.failed);
+      debugPrint('[GlitchTranslate] ${error.runtimeType}: $error');
+      if (mounted && widget.data == data && _requested == key) {
+        final message = switch (error) {
+          HttpException(message: 'assistant_not_configured') =>
+            ko
+                ? '글리치 어시스턴트 서버 주소가 설정되지 않았습니다.'
+                : 'Configure the Glitch Assistant server address.',
+          HttpException(message: 'assistant_update_required') =>
+            ko
+                ? '글리치 어시스턴트 업데이트와 PaddleOCR + Nova 설치가 필요합니다.'
+                : 'Update Glitch Assistant and install PaddleOCR + Nova.',
+          HttpException(message: 'unavailable') =>
+            ko
+                ? '글리치 어시스턴트에 번역 모델 설치가 필요합니다.'
+                : 'Install a translation model on Glitch Assistant.',
+          HttpException(message: 'no_text_regions') =>
+            ko ? '글자 영역을 찾지 못했습니다.' : 'No text regions were detected.',
+          HttpException(message: 'no_text_recognized') =>
+            ko
+                ? '글자 영역에서 문자를 읽지 못했습니다.'
+                : 'No text was recognized in the detected regions.',
+          _ => '$error',
+        };
+        toastError(
+          '${ko ? '오버레이 번역 실패' : 'Overlay translation failed'}: $message',
+          source: 'translate',
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final setting = ref
+        .watch(
+          effectivePageTranslateProviderGlitch(widget.data.chapter?.mangaId),
+        )
+        .asData
+        ?.value;
+    if (setting == null || !setting.enabled) {
+      _cancel();
+      return const SizedBox.shrink();
+    }
+    final crop = ref.watch(cropBordersStateProvider);
+    if (widget.data.srcRect != null || !widget.visible) {
+      if (_blocks == null) _cancel();
+      return const SizedBox.shrink();
+    }
+    final target = setting.resolvedTarget(Localizations.localeOf(context));
+    final source = setting.resolvedSource(
+      widget.data.chapter?.manga.value?.lang,
+    );
+    if (source == target) {
+      _cancel();
+      return const SizedBox.shrink();
+    }
+    unawaited(_start(source, target, crop, setting.ocr));
+    final blocks = _blocks;
+    final stage =
+        _stage ??
+        (blocks == null
+            ? TranslateStageGlitch.preparing
+            : TranslateStageGlitch.ready);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        if (blocks != null && blocks.isNotEmpty) _layer(blocks),
+        Positioned(
+          left: 8,
+          bottom: 8,
+          child: TranslateStatusGlitch(current: stage),
+        ),
+      ],
+    );
+  }
+
+  Widget _layer(List<TranslatedBlockGlitch> blocks) {
+    final controller = widget.controller;
+    if (controller != null) {
+      return AnimatedBuilder(
+        animation: controller,
+        builder: (context, _) {
+          if (!controller.isReady) return const SizedBox.shrink();
+          if (!identical(_paintedBlocks, blocks) ||
+              _paintedCrop != _crop ||
+              _paintedSize != controller.imageSize ||
+              _paintedToggle != _toggle) {
+            _paintedBlocks = blocks;
+            _paintedCrop = _crop;
+            _paintedSize = controller.imageSize;
+            _paintedToggle = _toggle;
+            _painted = _paint(blocks, Offset.zero & controller.imageSize);
+          }
+          final translation = controller.translation;
+          return Transform(
+            transform: Matrix4.identity()
+              ..translateByDouble(translation.dx, translation.dy, 0, 1)
+              ..scaleByDouble(controller.scale, controller.scale, 1, 1),
+            child: _painted,
+          );
+        },
+      );
+    }
+    final fit = getBoxFit(ref.watch(scaleTypeStateProvider));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final box = constraints.biggest;
+        final decoded = widget.data.decodedImage;
+        final dest = decoded == null
+            ? box
+            : applyBoxFit(
+                fit,
+                Size(decoded.width.toDouble(), decoded.height.toDouble()),
+                box,
+              ).destination;
+        final offset = Offset(
+          (box.width - dest.width) / 2,
+          (box.height - dest.height) / 2,
+        );
+        return _paint(blocks, offset & dest);
+      },
+    );
+  }
+
+  Widget _paint(List<TranslatedBlockGlitch> blocks, Rect image) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      for (var i = 0; i < blocks.length; i++)
+        Positioned.fromRect(
+          rect: _box(blocks[i].rect, image),
+          child: GestureDetector(
+            onTap: () => setState(() {
+              if (!_showSource.remove(i)) _showSource.add(i);
+              _toggle++;
+            }),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: blocks[i].plain ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(ShioriShape.badge),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: _fitted(
+                  _showSource.contains(i) ? blocks[i].source : blocks[i].target,
+                  _box(blocks[i].rect, image).size,
+                  image.width,
+                  caption: !blocks[i].plain,
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Rect _box(Rect block, Rect image) {
+    final crop = _crop;
+    if (crop != null) {
+      block = Rect.fromLTWH(
+        (block.left - crop.left) / crop.width,
+        (block.top - crop.top) / crop.height,
+        block.width / crop.width,
+        block.height / crop.height,
+      );
+    }
+    final rect = Rect.fromLTWH(
+      image.left + block.left * image.width,
+      image.top + block.top * image.height,
+      block.width * image.width,
+      block.height * image.height,
+    );
+    return rect.inflate(2);
+  }
+
+  Widget _fitted(
+    String text,
+    Size box,
+    double imageWidth, {
+    required bool caption,
+  }) {
+    final width = math.max(1.0, box.width - 4);
+    final fontSize = math.max(1.0, math.min(imageWidth * 0.025, width / 2));
+    final content = Padding(
+      padding: EdgeInsets.all(caption ? 2 : 0),
+      child: Text(
+        text.replaceAll(RegExp(r'\s*\n\s*'), ' '),
+        textAlign: TextAlign.center,
+        textWidthBasis: TextWidthBasis.longestLine,
+        style: TextStyle(color: Colors.black, fontSize: fontSize, height: 1.15),
+      ),
+    );
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
+        child: caption
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .9),
+                  borderRadius: BorderRadius.circular(ShioriShape.badge),
+                ),
+                child: content,
+              )
+            : content,
+      ),
+    );
+  }
+}
