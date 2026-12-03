@@ -1,0 +1,169 @@
+import 'package:mangayomi/glitch/utils/locale_glitch.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mangayomi/glitch/modules/reader_common/novel_translation_cache_tile_glitch.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:makoto/makoto.dart';
+import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/glitch/utils/toast_glitch.dart';
+
+Future<void> showNovelTranslationSettingsGlitch(
+  BuildContext context,
+  int? mangaId,
+) => showMakotoSheet<void>(
+  context,
+  title: context.koGlitch ? '번역 설정' : 'Translation settings',
+  builder: (_) => PageTranslateTilesGlitch(mangaId: mangaId, novel: true),
+);
+
+class PageTranslateTilesGlitch extends ConsumerWidget {
+  const PageTranslateTilesGlitch({super.key, this.mangaId, this.novel = false});
+  final bool novel;
+  final int? mangaId;
+
+  static String languageLabel(String code, bool ko) => switch (code) {
+    'ko' => ko ? '한국어' : 'Korean',
+    'en' => ko ? '영어' : 'English',
+    'ja' => ko ? '일본어' : 'Japanese',
+    'zh' => ko ? '중국어' : 'Chinese',
+    'es' => ko ? '스페인어' : 'Spanish',
+    'fr' => ko ? '프랑스어' : 'French',
+    'de' => ko ? '독일어' : 'German',
+    'pt' => ko ? '포르투갈어' : 'Portuguese',
+    'ru' => ko ? '러시아어' : 'Russian',
+    'id' => ko ? '인도네시아어' : 'Indonesian',
+    'vi' => ko ? '베트남어' : 'Vietnamese',
+    'th' => ko ? '태국어' : 'Thai',
+    'ar' => ko ? '아랍어' : 'Arabic',
+    _ => code,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ko = context.koGlitch;
+    final setting = ref.watch(effectivePageTranslateProviderGlitch(mangaId));
+    final value = setting.asData?.value ?? const PageTranslateSettingGlitch();
+    Future<void> save(PageTranslateSettingGlitch next) async {
+      try {
+        if (mangaId == null) {
+          await ref.read(pageTranslateProviderGlitch.notifier).set(next);
+        } else {
+          await ref
+              .read(pageTranslateOverrideProviderGlitch(mangaId!).notifier)
+              .set(next);
+        }
+      } catch (_) {
+        if (context.mounted) toastSaveFailedGlitch(context);
+      }
+    }
+
+    final appLanguage = ko ? '앱 언어' : 'App language';
+    return ShioriSettingsGroup(
+      footer: novel
+          ? (ko
+                ? '이 작품에 적용됩니다. 번역은 자동 저장되며, 다운로드한 회차도 이어서 번역합니다.'
+                : 'Applies to this series. Translations are saved automatically, including downloaded chapters.')
+          : null,
+      children: [
+        ShioriSwitchRow(
+          icon: Symbols.translate_rounded,
+          title: novel
+              ? (ko ? '어시스턴트 번역' : 'Assistant translation')
+              : (ko ? '오버레이 번역' : 'Overlay translation'),
+          value: value.enabled && (!novel || value.useAssistant),
+          onChanged: !setting.hasValue
+              ? null
+              : (enabled) => save(
+                  value.copyWith(
+                    enabled: enabled,
+                    ocr: novel
+                        ? PageTranslateSettingGlitch.assistant('nova')
+                        : value.ocr,
+                  ),
+                ),
+        ),
+        if (!novel)
+          ShioriSwitchRow(
+            title: ko ? '글리치 어시스턴트' : 'Glitch Assistant',
+            value: value.useAssistant,
+            onChanged: !setting.hasValue
+                ? null
+                : (enabled) => save(
+                    value.copyWith(
+                      ocr: enabled
+                          ? PageTranslateSettingGlitch.assistant('nova')
+                          : PageTranslateSettingGlitch.ocrPlatform,
+                    ),
+                  ),
+          ),
+        _languageTile(
+          context,
+          title: ko ? '원문 언어' : 'Source language',
+          current: value.source,
+          auto: ko ? '소스 언어' : 'Source setting',
+          codes: PageTranslateSettingGlitch.sources,
+          enabled: setting.hasValue,
+          onPicked: (code) => save(
+            PageTranslateSettingGlitch(
+              enabled: value.enabled,
+              source: code,
+              target: value.target,
+              ocr: value.ocr,
+            ),
+          ),
+        ),
+        _languageTile(
+          context,
+          title: ko ? '번역 언어' : 'Translation language',
+          current: value.target,
+          auto: appLanguage,
+          codes: PageTranslateSettingGlitch.targets,
+          enabled: setting.hasValue,
+          onPicked: (code) => save(
+            PageTranslateSettingGlitch(
+              enabled: value.enabled,
+              source: value.source,
+              target: code,
+              ocr: value.ocr,
+            ),
+          ),
+        ),
+        if (novel && mangaId != null)
+          NovelTranslationCacheTileGlitch(mangaId: mangaId),
+      ],
+    );
+  }
+
+  Widget _languageTile(
+    BuildContext context, {
+    required String title,
+    required String? current,
+    required String auto,
+    required List<String> codes,
+    required bool enabled,
+    required Future<void> Function(String? code) onPicked,
+  }) {
+    final ko = context.koGlitch;
+    return ShioriSettingRow(
+      title: title,
+      icon: Symbols.language_rounded,
+      enabled: enabled,
+      trailing: Text(current == null ? auto : languageLabel(current, ko)),
+      onTap: !enabled
+          ? null
+          : () async {
+              final picked = await showMakotoChoice<String>(
+                context,
+                title: title,
+                selected: current ?? '',
+                options: [
+                  ShioriChoice('', auto),
+                  for (final code in codes)
+                    ShioriChoice(code, languageLabel(code, ko)),
+                ],
+              );
+              if (picked == null || !context.mounted) return;
+              await onPicked(picked.isEmpty ? null : picked);
+            },
+    );
+  }
+}

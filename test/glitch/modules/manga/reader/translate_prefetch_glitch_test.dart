@@ -1,0 +1,333 @@
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
+
+void main() {
+  UChapDataPreload page(int i) =>
+      UChapDataPreload(null, null, null, false, null, i, null, i);
+  const setting = PageTranslateSettingGlitch(
+    enabled: true,
+    source: 'ja',
+    target: 'ko',
+    ocr: 'assistant:nova',
+  );
+
+  test('ahead pages translate in page order, one at a time', () async {
+    final calls = <String>[];
+    final gates = <String, Completer<void>>{};
+    final queue = TranslatePrefetchGlitch(
+      translate:
+          (
+            path, {
+            required source,
+            required target,
+            String ocr = '',
+            String? series,
+            ValueChanged<String>? onStage,
+            GlitchRequestCancellation? cancellation,
+          }) async {
+            calls.add('$path|$source|$target|$ocr');
+            await (gates[path] = Completer<void>()).future;
+            return const [];
+          },
+    );
+    queue.configure(
+      amount: 2,
+      setting: setting,
+      locale: const Locale('ko'),
+      start: 0,
+    );
+    expect(queue.aheadFor(1), 2);
+    for (final i in [3, 2, 0]) {
+      queue.maybeAdd(index: i, startIdx: 0, path: '/p$i', page: page(i));
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, isEmpty, reason: 'page 2 waits until page 1 is known');
+    queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['/p1|ja|ko|assistant:nova']);
+    gates['/p1']!.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, hasLength(2));
+    expect(calls.last, startsWith('/p2|'));
+    queue.maybeAdd(index: 2, startIdx: 0, path: '/p2', page: page(2));
+    gates['/p2']!.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, hasLength(2));
+    await Future<void>.delayed(Duration.zero);
+    expect(translateQueueStatusGlitch.value, [
+      TranslateStageGlitch.ready,
+      TranslateStageGlitch.ready,
+    ]);
+    queue.reset();
+    await Future<void>.delayed(Duration.zero);
+    expect(translateQueueStatusGlitch.value, isEmpty);
+  });
+
+  test('ahead pages wait while a visible page is being translated', () async {
+    final calls = <String>[];
+    final gates = <String, Completer<void>>{};
+    final queue = TranslatePrefetchGlitch(
+      translate:
+          (
+            path, {
+            required source,
+            required target,
+            String ocr = '',
+            String? series,
+            ValueChanged<String>? onStage,
+            GlitchRequestCancellation? cancellation,
+          }) async {
+            calls.add(path);
+            await (gates[path] = Completer<void>()).future;
+            return const [];
+          },
+    );
+    addTearDown(() => translateForegroundGlitch.value = 0);
+    translateForegroundGlitch.value = 1;
+    queue.configure(
+      amount: 2,
+      setting: setting,
+      locale: const Locale('ko'),
+      start: 0,
+    );
+    queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+    queue.maybeAdd(index: 2, startIdx: 0, path: '/p2', page: page(2));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, isEmpty, reason: 'the visible page goes first');
+    expect(translateQueueStatusGlitch.value, [
+      TranslateStageGlitch.waiting,
+      TranslateStageGlitch.waiting,
+    ]);
+    translateForegroundGlitch.value = 0;
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['/p1']);
+    translateForegroundGlitch.value = 1;
+    gates['/p1']!.complete();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['/p1'], reason: 'a new visible page holds page 2 back');
+    translateForegroundGlitch.value = 2;
+    translateForegroundGlitch.value = 1;
+    translateForegroundGlitch.value = 0;
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['/p1', '/p2']);
+    gates['/p2']!.complete();
+  });
+
+  test('a new session drains once the previous translation finishes', () async {
+    final calls = <String>[];
+    final gates = <String, Completer<void>>{};
+    final queue = TranslatePrefetchGlitch(
+      translate:
+          (
+            path, {
+            required source,
+            required target,
+            String ocr = '',
+            String? series,
+            ValueChanged<String>? onStage,
+            GlitchRequestCancellation? cancellation,
+          }) async {
+            calls.add(path);
+            await (gates[path] = Completer<void>()).future;
+            return const [];
+          },
+    );
+    queue.configure(
+      amount: 2,
+      setting: setting,
+      locale: const Locale('ko'),
+      start: 0,
+    );
+    queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['/p1']);
+    queue.configure(
+      amount: 2,
+      setting: setting,
+      locale: const Locale('ko'),
+      start: 2,
+    );
+    queue.skip(3, startIdx: 2);
+    queue.maybeAdd(index: 4, startIdx: 2, path: '/p4', page: page(4));
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['/p1'], reason: 'one translation at a time');
+    gates['/p1']!.complete();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, ['/p1', '/p4']);
+    gates['/p4']!.complete();
+  });
+
+  test(
+    'reset cancels active work and starts the new queue without waiting',
+    () async {
+      final started = <String>[];
+      final canceled = <String>[];
+      final queue = TranslatePrefetchGlitch(
+        translate:
+            (
+              path, {
+              required source,
+              required target,
+              String ocr = '',
+              String? series,
+              ValueChanged<String>? onStage,
+              GlitchRequestCancellation? cancellation,
+            }) async {
+              started.add(path);
+              final done = Completer<List<TranslatedBlockGlitch>>();
+              final detach = cancellation!.listen(() {
+                canceled.add(path);
+                done.completeError(const GlitchRequestCancelled());
+              });
+              try {
+                return await done.future;
+              } finally {
+                detach();
+              }
+            },
+      );
+      queue.configure(
+        amount: 2,
+        setting: setting,
+        locale: const Locale('ko'),
+        start: 0,
+      );
+      queue.maybeAdd(index: 1, startIdx: 0, path: '/old', page: page(1));
+      await Future<void>.delayed(Duration.zero);
+      queue.configure(
+        amount: 2,
+        setting: setting,
+        locale: const Locale('ko'),
+        start: 5,
+      );
+      queue.maybeAdd(index: 6, startIdx: 5, path: '/new', page: page(6));
+      await Future<void>.delayed(Duration.zero);
+      expect(started, ['/old', '/new']);
+      expect(canceled, ['/old']);
+      queue.reset();
+      await Future<void>.delayed(Duration.zero);
+      expect(canceled, ['/old', '/new']);
+    },
+  );
+
+  test('turning onto the page being translated keeps that request', () async {
+    final canceled = <String>[];
+    final queue = TranslatePrefetchGlitch(
+      translate:
+          (
+            path, {
+            required source,
+            required target,
+            String ocr = '',
+            String? series,
+            ValueChanged<String>? onStage,
+            GlitchRequestCancellation? cancellation,
+          }) async {
+            final done = Completer<List<TranslatedBlockGlitch>>();
+            final detach = cancellation!.listen(() {
+              canceled.add(path);
+              done.completeError(const GlitchRequestCancelled());
+            });
+            try {
+              return await done.future;
+            } finally {
+              detach();
+            }
+          },
+    );
+    queue.configure(
+      amount: 2,
+      setting: setting,
+      locale: const Locale('ko'),
+      start: 0,
+    );
+    queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+    await Future<void>.delayed(Duration.zero);
+    queue.configure(
+      amount: 2,
+      setting: setting,
+      locale: const Locale('ko'),
+      start: 1,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(canceled, isEmpty);
+    queue.configure(
+      amount: 2,
+      setting: setting,
+      locale: const Locale('ko'),
+      start: 7,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(canceled, ['/p1']);
+  });
+
+  test(
+    'inactive without the assistant, after reset, or when languages match',
+    () async {
+      final calls = <String>[];
+      final queue = TranslatePrefetchGlitch(
+        translate:
+            (
+              path, {
+              required source,
+              required target,
+              String ocr = '',
+              String? series,
+              ValueChanged<String>? onStage,
+              GlitchRequestCancellation? cancellation,
+            }) async {
+              calls.add(path);
+              throw StateError('offline');
+            },
+      );
+      queue.configure(
+        amount: 2,
+        setting: const PageTranslateSettingGlitch(enabled: true),
+        locale: const Locale('ko'),
+        start: 0,
+      );
+      expect(queue.active, isFalse);
+      expect(queue.aheadFor(3), 3);
+      queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+      queue.configure(
+        amount: 2,
+        setting: const PageTranslateSettingGlitch(
+          enabled: true,
+          source: 'ja',
+          ocr: 'assistant:nova',
+        ),
+        locale: const Locale('ja'),
+        start: 0,
+      );
+      queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, isEmpty);
+      queue.configure(
+        amount: 2,
+        setting: setting,
+        locale: const Locale('ko'),
+        start: 0,
+      );
+      queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+      queue.maybeAdd(index: 2, startIdx: 0, path: '/p2', page: page(2));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, ['/p1', '/p2']);
+      queue.reset();
+      queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, hasLength(2));
+    },
+  );
+}

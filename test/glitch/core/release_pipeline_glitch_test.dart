@@ -1,0 +1,138 @@
+// ignore_for_file: depend_on_referenced_packages
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yaml/yaml.dart';
+
+void main() {
+  test('release builds and publication cannot bypass required checks', () {
+    final ci = loadYaml(File('.gitlab-ci.yml').readAsStringSync()) as YamlMap;
+    final tag = Platform.environment['CI_COMMIT_TAG'];
+    if (tag != null && tag.isNotEmpty) {
+      final spec = loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
+      expect(tag, 'v${(spec['version'] as String).split('+').first}');
+    }
+    expect(ci['default']['tags'], ['docker']);
+    expect(
+      ci['publish-release']['release']['description'],
+      'release-notes-glitch.txt',
+    );
+    expect(ci['publish-release']['script'], [
+      r'sh tool/release_notes_glitch.sh "$CI_COMMIT_TAG"',
+    ]);
+    expect(
+      (ci['publish-release']['needs'] as YamlList).map((job) => job['job']),
+      ['pages'],
+    );
+    expect(ci['testflight'], isNull);
+    expect((ci['test']['script'] as YamlList).take(3), [
+      r'dart run tool/prepare_test_database_glitch.dart "$CI_PROJECT_DIR/build/test-native/libisar.so"',
+      r'export LD_LIBRARY_PATH="$CI_PROJECT_DIR/build/test-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
+      'flutter test --no-pub --concurrency=4',
+    ]);
+    expect(ci['build-android']['resource_group'], 'linux-shell-runner');
+    expect(ci.containsKey('build-linux'), isFalse);
+    final android = ci['build-android']['variables'];
+    expect(android['CARGO_BUILD_JOBS'], '1');
+    expect(android['CMAKE_BUILD_PARALLEL_LEVEL'], '1');
+    expect(android['GRADLE_OPTS'], contains('-Dorg.gradle.workers.max=1'));
+    expect(android['GRADLE_OPTS'], contains('-Dorg.gradle.parallel=false'));
+    final sync = ci['live-sync-integration'];
+    expect((sync['services'] as YamlList).map((service) => service['alias']), [
+      'postgres',
+      'livesync',
+    ]);
+    expect(
+      sync['services'][1]['name'],
+      startsWith('registry.codeflation.com/april/mangayomi-livesync:v'),
+    );
+    expect(sync['variables']['FF_NETWORK_PER_BUILD'], 'true');
+    expect(sync['variables']['LIVE_SYNC_URL'], 'http://livesync:8080');
+    expect(sync['stage'], 'test');
+    expect(sync['rules'], [
+      {'when': 'manual', 'allow_failure': true},
+    ]);
+    expect(ci['stages'], ['test', 'build', 'deploy']);
+    for (final name in [
+      'analyze',
+      'test',
+      'cast-receiver-check',
+      'apple-native-check',
+    ]) {
+      final job = ci[name] as YamlMap;
+      expect(job['stage'], 'test', reason: name);
+      expect(job['allow_failure'], isNot(true), reason: name);
+      expect(job['rules'], isNull, reason: '$name must run automatically');
+    }
+    for (final name in [
+      'build-android',
+      'build-macos',
+      'build-ios',
+      'build-windows',
+      'pages',
+    ]) {
+      final job = ci[name] as YamlMap;
+      expect(job['needs'], isNull, reason: '$name must wait for prior stages');
+      expect(job['allow_failure'], isNot(true), reason: name);
+    }
+    expect(
+      ci['pages']['dependencies'],
+      unorderedEquals([
+        'build-android',
+        'build-macos',
+        'build-ios',
+        'build-windows',
+      ]),
+    );
+    expect(ci['.release-rules']['rules'].first['if'], r'$CI_COMMIT_TAG');
+    expect(ci['.release-rules']['rules'].first['when'], isNull);
+  });
+
+  test(
+    'release notes require an annotated tag and preserve its content',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'glitch-release-notes-',
+      );
+      final script = File('tool/release_notes_glitch.sh').absolute.path;
+      Future<ProcessResult> git(List<String> args) =>
+          Process.run('git', args, workingDirectory: directory.path);
+      try {
+        expect((await git(['init'])).exitCode, 0);
+        await git(['config', 'user.name', 'Test']);
+        await git(['config', 'user.email', 'test@example.invalid']);
+        await git(['commit', '--allow-empty', '-m', 'fixture']);
+        await git(['tag', 'v0']);
+        final rejected = await Process.run('sh', [
+          script,
+          'v0',
+        ], workingDirectory: directory.path);
+        expect(rejected.exitCode, isNot(0));
+        await git(['tag', '-a', 'empty', '-m', '']);
+        expect(
+          (await Process.run('sh', [
+            script,
+            'empty',
+          ], workingDirectory: directory.path)).exitCode,
+          isNot(0),
+        );
+        const notes =
+            'Release notes\n\n- Preserve `literal` text and Korean: 번역';
+        await git(['tag', '-a', 'v1', '-m', notes]);
+        final result = await Process.run('sh', [
+          script,
+          'v1',
+        ], workingDirectory: directory.path);
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(
+          File('${directory.path}/release-notes-glitch.txt')
+              .readAsStringSync()
+              .trim(),
+          notes,
+        );
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+}
