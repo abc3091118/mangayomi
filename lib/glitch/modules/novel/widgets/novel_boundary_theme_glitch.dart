@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/modules/novel/widgets/novel_html_content.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 

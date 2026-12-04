@@ -14,9 +14,12 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_ocr_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
+import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart'
     show titleReaderSettingsChangedGlitch;
 import 'package:path_provider/path_provider.dart';
@@ -58,6 +61,27 @@ class TextBlockGlitch {
   final bool vertical;
   final bool plain;
   final String? translation;
+
+  Map<String, dynamic> toJson() => {
+    'r': [rect.left, rect.top, rect.width, rect.height],
+    's': text,
+    'p': plain,
+  };
+  factory TextBlockGlitch.fromJson(Map<String, dynamic> json) {
+    final r = (json['r'] as List).cast<num>();
+    final rect = Rect.fromLTWH(
+      r[0].toDouble(),
+      r[1].toDouble(),
+      r[2].toDouble(),
+      r[3].toDouble(),
+    );
+    return TextBlockGlitch(
+      rect,
+      json['s'] as String,
+      rect.height > rect.width * 1.5,
+      plain: json['p'] != false,
+    );
+  }
 }
 
 class TranslatedBlockGlitch {
@@ -231,14 +255,32 @@ class PageTranslateSettingGlitch {
     this.source,
     this.target,
     this.ocr = ocrPlatform,
-  });
+    String? translator,
+  }) : _translator = translator; // ignore: prefer_initializing_formals
   final bool enabled;
   final String? source;
   final String? target;
   final String ocr;
+  final String? _translator;
+  String get translator =>
+      _translator ??
+      (isAssistant(ocr) ? translatorAssistant : translatorPlatform);
 
   static const ocrPlatform = 'platform';
-  bool get useAssistant => isAssistant(ocr);
+  static const ocrDevice = 'device:nova';
+  static const ocrs = [ocrPlatform, 'assistant:nova', ocrDevice];
+  static const translatorPlatform = 'platform';
+  static const translatorAssistant = 'assistant';
+  static const translators = [
+    translatorPlatform,
+    translatorAssistant,
+    'openai',
+    'claude',
+  ];
+  bool get useAssistant => translator == translatorAssistant;
+  bool get usesAssistant => useAssistant || isAssistant(ocr);
+  bool get cloudTranslator =>
+      translator != translatorPlatform && translator != translatorAssistant;
 
   Map<String, dynamic> toJson() => {
     'enabled': enabled,
@@ -247,18 +289,46 @@ class PageTranslateSettingGlitch {
     'target': target,
   };
 
-  factory PageTranslateSettingGlitch.fromJson(
-    Map<String, dynamic> json,
-  ) => PageTranslateSettingGlitch(
-    enabled: json['enabled'] == true,
-    source: sources.contains(json['source']) ? json['source'] as String : null,
-    target: targets.contains(json['target']) ? json['target'] as String : null,
-    ocr:
-        (json['assistant'] is bool
-            ? json['assistant'] == true
-            : json['ocr'] is String && isAssistant(json['ocr'] as String))
-        ? assistant('nova')
-        : ocrPlatform,
+  Map<String, dynamic> toFileJson() => {
+    ...toJson(),
+    'ocr': ocr,
+    'translator': translator,
+  };
+
+  factory PageTranslateSettingGlitch.fromJson(Map<String, dynamic> json) {
+    final assistant = json.containsKey('assistant')
+        ? json['assistant'] == true
+        : json['ocr'] is String && isAssistant(json['ocr'] as String);
+    return PageTranslateSettingGlitch(
+      enabled: json['enabled'] == true,
+      source: sources.contains(json['source'])
+          ? json['source'] as String
+          : null,
+      target: targets.contains(json['target'])
+          ? json['target'] as String
+          : null,
+      ocr: ocrs.contains(json['ocr'])
+          ? json['ocr'] as String
+          : assistant
+          ? PageTranslateSettingGlitch.assistant('nova')
+          : ocrPlatform,
+      translator: translators.contains(json['translator'])
+          ? json['translator'] as String
+          : assistant
+          ? translatorAssistant
+          : translatorPlatform,
+    );
+  }
+
+  PageTranslateSettingGlitch mergeLocalGlitch(
+    PageTranslateSettingGlitch local,
+  ) => copyWith(
+    ocr: local.ocr == ocrDevice || isAssistant(local.ocr) == useAssistant
+        ? local.ocr
+        : null,
+    translator: local.cloudTranslator && !useAssistant
+        ? local.translator
+        : null,
   );
 
   static bool isAssistant(String ocr) => ocr.startsWith('assistant:');
@@ -292,11 +362,13 @@ class PageTranslateSettingGlitch {
     String? source,
     String? target,
     String? ocr,
+    String? translator,
   }) => PageTranslateSettingGlitch(
     enabled: enabled ?? this.enabled,
     source: source ?? this.source,
     target: target ?? this.target,
     ocr: ocr ?? this.ocr,
+    translator: translator ?? this.translator,
   );
 
   static Future<File> Function() file = () async => File(
@@ -315,7 +387,7 @@ class PageTranslateSettingGlitch {
   }
 
   Future<void> save() async {
-    await writeJsonFileGlitch(await file(), {...toJson(), 'ocr': ocr});
+    await writeJsonFileGlitch(await file(), toFileJson());
   }
 }
 
@@ -377,7 +449,7 @@ class PageTranslateOverrideGlitch
   Future<void> set(PageTranslateSettingGlitch? value) {
     return pageTranslateWritesGlitch.run(() async {
       await future;
-      await writeJsonFileGlitch(await _file(), value?.toJson());
+      await writeJsonFileGlitch(await _file(), value?.toFileJson());
       if (ref.mounted) state = AsyncData(value);
       titleReaderSettingsChangedGlitch.value++;
     });
@@ -456,13 +528,12 @@ class _PageTranslation {
 }
 
 Future<File> _cacheFile(
-  String path,
+  String digest,
   String source,
   String target,
   String ocr,
   String context,
 ) async {
-  final digest = await compute(_fileDigestGlitch, path);
   final key = sha256.convert(
     utf8.encode(jsonEncode(['page-v2', digest, source, target, ocr, context])),
   );
@@ -471,33 +542,59 @@ Future<File> _cacheFile(
   );
 }
 
+Future<File> ocrCacheFileGlitch(String digest, String ocr) async {
+  final key = sha256.convert(
+    utf8.encode(jsonEncode(['ocr-v1', digest, ocr, deviceOcrRevisionGlitch])),
+  );
+  return File(
+    '${(await getApplicationSupportDirectory()).path}/glitch_translate/ocr-v1/$key.json',
+  );
+}
+
 Future<String> _fileDigestGlitch(String path) async =>
     (await sha256.bind(File(path).openRead()).first).toString();
 
-Future<void> storePageTranslationGlitch(
-  String path,
-  List<TranslatedBlockGlitch> blocks, {
-  required String source,
-  required String target,
-  required String ocr,
-  required String series,
-  required String assistant,
-}) async => writeJsonFileGlitch(
-  await _cacheFile(
-    path,
-    source,
-    target,
-    ocr,
-    jsonEncode([assistant.trim(), series]),
-  ),
-  [for (final b in blocks) b.toJson()],
-);
+String? assistantChapterGlitch(Chapter? chapter) {
+  final name = chapter?.name;
+  return name == null || name.isEmpty ? chapter?.url : name;
+}
+
+Future<void> _writeJsonGlitch(File file, Object json, Object owner) async {
+  await file.parent.create(recursive: true);
+  final staged = await File('${file.path}.tmp-${identityHashCode(owner)}')
+      .create();
+  try {
+    await staged.writeAsString(jsonEncode(json), flush: true);
+    await staged.rename(file.path);
+  } finally {
+    if (await staged.exists()) await staged.delete();
+  }
+}
+
+Future<List<T>?> _readJsonListGlitch<T>(
+  File file,
+  T Function(Map<String, dynamic> json) parse,
+) async {
+  if (!await file.exists()) return null;
+  try {
+    return [
+      for (final item in jsonDecode(await file.readAsString()) as List)
+        parse(item as Map<String, dynamic>),
+    ];
+  } catch (error) {
+    if (error is FormatException || error is TypeError || error is RangeError) {
+      return null;
+    }
+    rethrow;
+  }
+}
 
 Future<List<TranslatedBlockGlitch>> translatePageGlitch(
   String path, {
   required String source,
   required String target,
   String ocr = PageTranslateSettingGlitch.ocrPlatform,
+  String? translator,
   String? series,
   String? chapter,
   int? page,
@@ -505,49 +602,71 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
   GlitchRequestCancellation? cancellation,
 }) {
   cancellation?.throwIfCancelled();
-  final useAssistant = PageTranslateSettingGlitch.isAssistant(ocr);
+  final assistantOcr = PageTranslateSettingGlitch.isAssistant(ocr);
+  final provider =
+      translator ??
+      (assistantOcr
+          ? PageTranslateSettingGlitch.translatorAssistant
+          : PageTranslateSettingGlitch.translatorPlatform);
+  final assistantTranslate =
+      provider == PageTranslateSettingGlitch.translatorAssistant;
+  final cloud =
+      provider != PageTranslateSettingGlitch.translatorPlatform &&
+      !assistantTranslate;
   final assistant = RemoteUpscaleConfigStoreGlitch.current;
-  final context = useAssistant
-      ? jsonEncode([assistant.url.trim(), series])
-      : '';
-  final key = jsonEncode([path, source, target, ocr, context]);
+  final key = jsonEncode([path, source, target, ocr, provider, series]);
   final existing = _inFlight[key];
   if (existing != null) return existing.join(key, cancellation, onStage);
   final work = _PageTranslation();
   _inFlight[key] = work;
   work.result = Future<List<TranslatedBlockGlitch>>.sync(() async {
     try {
-      final cache = await _cacheFile(path, source, target, ocr, context);
-      if (await cache.exists()) {
-        try {
-          final json = jsonDecode(await cache.readAsString()) as List;
-          return [
-            for (final item in json)
-              TranslatedBlockGlitch.fromJson(item as Map<String, dynamic>),
-          ];
-        } catch (error) {
-          if (error is! FormatException &&
-              error is! TypeError &&
-              error is! RangeError) {
-            rethrow;
-          }
-        }
+      if (cloud) await aiApiSettingGlitch.load();
+      final ai = aiApiSettingGlitch.current;
+      final context = assistantTranslate
+          ? jsonEncode([assistant.url.trim(), series])
+          : cloud
+          ? aiApiTranslateContextGlitch(
+              provider,
+              ai.model(provider),
+              ai.mangaInstructions,
+            )
+          : '';
+      final digest = await compute(_fileDigestGlitch, path);
+      final engine = ocr == PageTranslateSettingGlitch.ocrDevice
+          ? (await deviceOcrReadyGlitch()
+                ? ocr
+                : PageTranslateSettingGlitch.ocrPlatform)
+          : ocr;
+      final cache = await _cacheFile(digest, source, target, engine, context);
+      if (await _readJsonListGlitch(cache, TranslatedBlockGlitch.fromJson)
+          case final cached?) {
+        return cached;
       }
-      if (useAssistant && assistant.url.trim().isEmpty) {
+      if ((assistantOcr || assistantTranslate) &&
+          assistant.url.trim().isEmpty) {
         throw const HttpException('assistant_not_configured');
       }
       work.cancellation.throwIfCancelled();
       work.stage('recognize');
       List<TextBlockGlitch> blocks;
       String? pageHash;
-      if (useAssistant) {
+      final ocrCache = assistantOcr
+          ? null
+          : await ocrCacheFileGlitch(digest, engine);
+      final cachedOcr = ocrCache == null
+          ? null
+          : await _readJsonListGlitch(ocrCache, TextBlockGlitch.fromJson);
+      if (cachedOcr != null) {
+        blocks = cachedOcr;
+      } else if (assistantOcr) {
         work.stage('assistant');
         final recognized = await assistantRecognizePageGlitch(
           assistant.url,
           assistant.token,
           await File(path).readAsBytes(),
           lang: source,
-          target: target,
+          target: assistantTranslate ? target : null,
           series: series,
           chapter: chapter,
           page: page,
@@ -556,10 +675,19 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
         blocks = recognized.blocks;
         pageHash = recognized.pageHash;
       } else {
-        blocks = groupLinesGlitch(
-          await recognizePageGlitch(path, source),
-          lang: source,
-        );
+        blocks = engine == PageTranslateSettingGlitch.ocrDevice
+            ? await deviceRecognizePageGlitch(
+                path,
+                cancellation: work.cancellation,
+              )
+            : groupLinesGlitch(
+                await recognizePageGlitch(path, source),
+                lang: source,
+              );
+        work.cancellation.throwIfCancelled();
+        await _writeJsonGlitch(ocrCache!, [
+          for (final b in blocks) b.toJson(),
+        ], work);
       }
       final detectedText = blocks.isNotEmpty;
       blocks = blocks.where((block) => block.text.trim().isNotEmpty).toList();
@@ -569,9 +697,11 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
       work.cancellation.throwIfCancelled();
       work.stage('translate');
       final texts = [for (final b in blocks) b.text];
-      final translated = blocks.every((b) => b.translation != null)
+      final translated = texts.isEmpty
+          ? const <String>[]
+          : assistantTranslate && blocks.every((b) => b.translation != null)
           ? [for (final b in blocks) b.translation!]
-          : useAssistant
+          : assistantTranslate
           ? await assistantTranslateMangaGlitch(
               assistant.url,
               assistant.token,
@@ -585,6 +715,17 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
               blocks: blocks,
               cancellation: work.cancellation,
             )
+          : cloud
+          ? await aiApiTranslateGlitch(
+              provider,
+              texts,
+              key: await AiApiKeysGlitch.read(provider),
+              model: ai.model(provider),
+              source: source,
+              target: target,
+              instructions: ai.mangaInstructions,
+              cancellation: work.cancellation,
+            )
           : await translateTextsGlitch(texts, source, target);
       work.cancellation.throwIfCancelled();
       final result = [
@@ -596,20 +737,8 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
             plain: blocks[i].plain,
           ),
       ];
-      await cache.parent.create(recursive: true);
       work.cancellation.throwIfCancelled();
-      final staged = await File('${cache.path}.tmp-${identityHashCode(work)}')
-          .create();
-      try {
-        await staged.writeAsString(
-          jsonEncode([for (final b in result) b.toJson()]),
-          flush: true,
-        );
-        work.cancellation.throwIfCancelled();
-        await staged.rename(cache.path);
-      } finally {
-        if (await staged.exists()) await staged.delete();
-      }
+      await _writeJsonGlitch(cache, [for (final b in result) b.toJson()], work);
       return result;
     } finally {
       if (identical(_inFlight[key], work)) _inFlight.remove(key);

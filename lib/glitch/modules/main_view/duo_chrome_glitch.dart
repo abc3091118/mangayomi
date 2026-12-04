@@ -15,15 +15,15 @@ import 'package:mangayomi/modules/main_view/widgets/nav_destination_builders.dar
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/router/router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 double duoBackTopGlitch(BuildContext context, List<Rect> regions) {
   final size = MediaQuery.sizeOf(context);
-  final center = size.width - context.makoto.columnCenter;
+  final center = size.width - ShioriLayout.columnCenter;
   final halfTarget = context.shiori.density.minTarget / 2;
   var top = math.max(
     duoFoldedGlitch(size)
-        ? context.makoto.foldedBackTop
+        ? ShioriLayout.foldedBackTop
         : kToolbarHeight + ShioriSpace.s16,
     MediaQuery.viewPaddingOf(context).top,
   );
@@ -38,14 +38,14 @@ double duoBackTopGlitch(BuildContext context, List<Rect> regions) {
 }
 
 double duoRailWidthGlitch(BuildContext context) => math.max(
-  context.makoto.columnCenter +
+  ShioriLayout.columnCenter +
       context.shiori.density.minTarget / 2 +
       ShioriSpace.s4,
   MediaQuery.paddingOf(context).right,
 );
 
 double duoRailMarginGlitch(double width) =>
-    math.max(0.0, 2 * MakotoTokens.base.columnCenter - width);
+    math.max(0.0, 2 * ShioriLayout.columnCenter - width);
 
 String duoLabelTextGlitch(Widget label) => switch (label) {
   Text(:final data?) => data,
@@ -156,7 +156,7 @@ class DuoChromeGlitch extends ConsumerWidget {
                             child: child,
                           ),
                           if (folded && reading && !turns)
-                            MakotoStatusColumn(
+                            ShioriStatusColumn(
                               visible: readerChromeVisibleGlitch,
                               backTop: backTop,
                               canPop: canPopGlitch(
@@ -281,7 +281,7 @@ class _DuoRailGlitch extends ConsumerWidget {
             if (canPop)
               Padding(
                 padding: const EdgeInsets.only(bottom: ShioriSpace.s16),
-                child: MakotoRoundBack(
+                child: ShioriRoundBack(
                   buttonKey: const ValueKey('duo-back'),
                   onPressed: router.pop,
                 ),
@@ -290,7 +290,7 @@ class _DuoRailGlitch extends ConsumerWidget {
               child: Align(
                 alignment: turns ? Alignment.topCenter : Alignment.bottomCenter,
                 child: SingleChildScrollView(
-                  child: MakotoTabCapsule(
+                  child: ShioriTabCapsule(
                     key: const ValueKey('duo-tabs'),
                     selectedIndex: turns ? -1 : index,
                     items: [
@@ -298,7 +298,7 @@ class _DuoRailGlitch extends ConsumerWidget {
                         for (final i in [0, 1]) _turnItem(ko, i)
                       else
                         for (final (i, d) in destinations.indexed)
-                          MakotoCapsuleItem(
+                          ShioriCapsuleItem(
                             icon: d.icon,
                             selectedIcon: d.selectedIcon,
                             tooltip: duoLabelTextGlitch(d.label),
@@ -315,7 +315,7 @@ class _DuoRailGlitch extends ConsumerWidget {
               ),
             ),
             if (turns)
-              MakotoTabCapsule(
+              ShioriTabCapsule(
                 key: const ValueKey('duo-reader-menu'),
                 selectedIndex: -1,
                 items: [_turnItem(ko, 2)],
@@ -326,7 +326,7 @@ class _DuoRailGlitch extends ConsumerWidget {
     );
   }
 
-  MakotoCapsuleItem _turnItem(bool ko, int index) => MakotoCapsuleItem(
+  ShioriCapsuleItem _turnItem(bool ko, int index) => ShioriCapsuleItem(
     icon: Icon(duoTurnIconsGlitch[index]),
     selectedIcon: const SizedBox.shrink(),
     tooltip: duoTurnLabelsGlitch(ko)[index],

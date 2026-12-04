@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/widgets/tv_menu.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 Widget? tvDownloadMenuGlitch(
   BuildContext context, {

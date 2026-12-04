@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/services/live_sync/share_groups_glitch.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 
@@ -694,7 +694,7 @@ class _LiveSyncScreenGlitchState extends ConsumerState<LiveSyncScreenGlitch> {
       appBar: AppBar(title: Text(tr('라이브싱크', 'Live Sync'))),
       body: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: context.makoto.contentWidth),
+          constraints: BoxConstraints(maxWidth: ShioriLayout.contentWidth),
           child: ListView(
             padding: EdgeInsets.fromLTRB(
               16,

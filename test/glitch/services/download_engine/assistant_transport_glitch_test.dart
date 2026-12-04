@@ -62,7 +62,10 @@ void main() {
   late List<Map<String, dynamic>> puts;
   late int deletes;
   late bool healthy, enabled;
-  late List<String> kinds, post;
+  late bool networkSupported;
+  Map<String, Object?>? networkSettings;
+  late List<String> kinds, post, logs;
+  bool? pageOcr, translateReady;
   late List<int> zipBytes;
   int? putStatus, putsBeforeResult;
   late bool completeOnPoll;
@@ -120,7 +123,7 @@ void main() {
     target: 'ko',
     ocr: 'assistant:nova',
     series: 's/Series',
-    deferred: false,
+    chapter: 'Chapter 12',
   );
   final originBytes = List<int>.filled(2000, 7);
   const key16 = '00112233445566778899aabbccddeeff';
@@ -262,10 +265,14 @@ void main() {
     PathProviderPlatform.instance = _Paths(root.path);
     zipBytes = zip(const []);
     post = ['translate'];
+    logs = [];
+    pageOcr = translateReady = null;
     jobs = {};
     puts = [];
     deletes = 0;
     healthy = true;
+    networkSupported = true;
+    networkSettings = null;
     kinds = ['video', 'hls', 'images'];
     enabled = true;
     putStatus = null;
@@ -288,7 +295,14 @@ void main() {
         case '/v1/health':
           return json(200, {
             if (healthy)
-              'download_jobs': {'capacity': 2, 'kinds': kinds, 'post': post},
+              'download_jobs': {
+                'capacity': 2,
+                'kinds': kinds,
+                'post': post,
+                if (networkSupported) 'network': true,
+              },
+            'page_ocr': ?pageOcr,
+            'translate': ?translateReady,
           });
         case '/origin/master.m3u8':
           response.write(
@@ -366,6 +380,7 @@ void main() {
               'total': 0,
               'bytes': 0,
               'kind': body['kind'],
+              if (body['post'] != null) 'post': {'translated': 0, 'failed': 0},
               if (body['subtitles'] case final List list)
                 'subtitles': [
                   for (final (i, entry) in list.indexed)
@@ -402,6 +417,8 @@ void main() {
       fallbacks: () => transports,
       config: () => config,
       enabled: () => enabled,
+      log: logs.add,
+      network: () => networkSettings,
       interval: const Duration(milliseconds: 50),
     );
     transports = [assistant, const DartDownloadTransportGlitch()];
@@ -414,6 +431,40 @@ void main() {
     engine = null;
     await server.close(force: true);
     await root.delete(recursive: true);
+  });
+
+  test('the phone network settings travel with the registration', () async {
+    networkSettings = {
+      'sni_fragments': 3,
+      'sni_delay_ms': 2,
+      'doh': 'https://cloudflare-dns.com/dns-query',
+    };
+    await add(1);
+    final running = build(hls);
+    await running.start();
+    await running.idle();
+    expect(stage(1), DownloadStageGlitch.handed);
+    expect(puts.single['network'], networkSettings);
+    expect(logs, isEmpty);
+  });
+
+  test('an assistant without network support still takes the job and is '
+      'logged once', () async {
+    networkSupported = false;
+    networkSettings = {'doh': 'https://dns.google/dns-query'};
+    await add(1);
+    await add(2);
+    final running = build(hls);
+    await running.start();
+    await running.idle();
+    expect(stage(1), DownloadStageGlitch.handed);
+    expect(stage(2), DownloadStageGlitch.handed);
+    expect(puts.length, 2);
+    expect(puts.first['network'], networkSettings);
+    const warning =
+        'Glitch Assistant: assistant without network settings, '
+        'SNI-blocked hosts fall back to the phone';
+    expect(logs, [warning]);
   });
 
   test('an HLS episode is registered by its media playlist, handed over, '
@@ -536,6 +587,23 @@ void main() {
     expect(deletes, 1);
     expect(assistant.accepts(video(2, 0)), false);
     expect(assistant.accepts(video(3, 0)), true);
+    expect(logs, [
+      'Glitch Assistant declined Episode 2: origin_http_403 (HTTP 403)',
+    ]);
+  });
+
+  test('a rejected registration logs the status and the server reason before '
+      'falling back to the phone', () async {
+    await add(5);
+    putStatus = 400;
+    final running = build(video);
+    await running.start();
+    await untilGlitch(() => stage(5) == DownloadStageGlitch.complete);
+    await running.idle();
+    expect(File(output(5)).readAsBytesSync(), originBytes);
+    expect(logs, [
+      'Glitch Assistant declined Episode 5: HTTP 400 storage_full',
+    ]);
   });
 
   test('an expired address re-prepares and other failures back off', () async {
@@ -716,8 +784,30 @@ void main() {
     expect(deletes, 1);
   });
 
+  test('an assistant without page OCR or a translation model is logged once '
+      'and still asked', () async {
+    pageOcr = false;
+    translateReady = false;
+    await add(18);
+    final running = build(translated);
+    await running.start();
+    await running.idle();
+    expect(puts.single['post'], isNotNull);
+    jobs[puts.single['key']]!['state'] = 'complete';
+    await untilGlitch(() => stage(18) == DownloadStageGlitch.complete);
+    await add(19);
+    running.wake();
+    await untilGlitch(() => puts.length == 2);
+    jobs[puts.last['key']]!['state'] = 'complete';
+    await untilGlitch(() => stage(19) == DownloadStageGlitch.complete);
+    await running.idle();
+    expect(logs, [
+      'Glitch Assistant translate: page OCR and translation model not installed',
+    ]);
+  });
+
   test('a chapter with translation settings asks for translate post-processing '
-      'and page notes become overlay cache entries', () async {
+      'and page notes in the archive stay with the assistant', () async {
     zipBytes = zip(['おい', 'bad']);
     await add(12);
     final running = build(translated);
@@ -742,16 +832,7 @@ void main() {
       chapter.listSync().whereType<File>().map((f) => f.path),
       isNot(contains(endsWith('.json'))),
     );
-    final block = (jsonDecode(
-      await (await cache('${chapter.path}/000.png')).readAsString(),
-    ) as List).single;
-    expect(block['r'], [
-      for (final v in [0.1, 0.2, 0.3, 0.4]) closeTo(v, 1e-9),
-    ]);
-    expect(block, containsPair('s', 'おい'));
-    expect(block, containsPair('t', 'おい!'));
-    expect(block, containsPair('p', false));
-    expect(await (await cache('${chapter.path}/001.jpg')).exists(), false);
+    expect(await (await cache('${chapter.path}/000.png')).exists(), false);
     expect(
       await (await downloadTranslationMarkerGlitch(
         12,
@@ -762,76 +843,6 @@ void main() {
       )).exists(),
       false,
     );
-
-    zipBytes = zip(['おい', 'ねえ']);
-    await add(13);
-    running.wake();
-    await untilGlitch(() => puts.length == 2);
-    jobs[puts.last['key']]!['state'] = 'complete';
-    await untilGlitch(() => stage(13) == DownloadStageGlitch.complete);
-    await running.idle();
-    expect(
-      await (await cache('${root.path}/Series/Chapter 13/001.jpg')).exists(),
-      true,
-    );
-    expect(
-      await (await downloadTranslationMarkerGlitch(
-        13,
-        source: 'ja',
-        target: 'ko',
-        ocr: 'assistant:nova',
-        assistant: config.url,
-      )).exists(),
-      true,
-    );
-  });
-
-  test('a chapter headed for upscale keeps its page notes aside instead of '
-      'keying them by the pre-upscale bytes', () async {
-    zipBytes = zip(['おい', '']);
-    await add(15);
-    final running = build(
-      (id, generation) => images(
-        id,
-        generation,
-        translate: (
-          source: 'ja',
-          target: 'ko',
-          ocr: 'assistant:nova',
-          series: 's/Series',
-          deferred: true,
-        ),
-      ),
-    );
-    await running.start();
-    await running.idle();
-    expect(puts.single['post'], isNotNull);
-    jobs[puts.single['key']]!['state'] = 'complete';
-    await untilGlitch(() => stage(15) == DownloadStageGlitch.complete);
-    await running.idle();
-    final chapter = Directory('${root.path}/Series/Chapter 15');
-    expect(File('${chapter.path}/000.png').readAsBytesSync(), png);
-    expect(await (await cache('${chapter.path}/000.png')).exists(), false);
-    expect(
-      await (await downloadTranslationMarkerGlitch(
-        15,
-        source: 'ja',
-        target: 'ko',
-        ocr: 'assistant:nova',
-        assistant: config.url,
-      )).exists(),
-      false,
-    );
-    final kept = await readDeferredTranslationGlitch(
-      15,
-      source: 'ja',
-      target: 'ko',
-      ocr: 'assistant:nova',
-      assistant: config.url,
-    );
-    expect(kept, hasLength(2));
-    expect(kept![0]!.single.target, 'おい!');
-    expect(kept[1], isNull);
   });
 
   test('a queued job the assistant already holds without translate is '
@@ -918,6 +929,8 @@ void main() {
     config = const RemoteUpscaleConfigGlitch(enabled: true, url: 'http://a');
     expect(assistant.accepts(video(6, 0)), true);
     config = const RemoteUpscaleConfigGlitch(enabled: false, url: 'http://a');
+    expect(assistant.accepts(video(6, 0)), true);
+    config = const RemoteUpscaleConfigGlitch(enabled: true, url: ' ');
     expect(assistant.accepts(video(6, 0)), false);
     config = RemoteUpscaleConfigGlitch(
       enabled: true,
@@ -939,6 +952,7 @@ void main() {
         DownloadTransferGlitch(
           kind: 'video',
           id: 6,
+          title: 'Episode 6',
           files: [
             PageUrl(
               origin('video.mp4'),
@@ -951,6 +965,7 @@ void main() {
       false,
     );
     expect(assistant.accepts(video(0, 0)), false);
+    expect(logs, ['Glitch Assistant skipped Episode 6: exit node:home']);
 
     healthy = false;
     await add(6);
@@ -960,5 +975,26 @@ void main() {
     expect(stage(6), DownloadStageGlitch.complete);
     expect(File(output(6)).readAsBytesSync(), originBytes);
     expect(puts, isEmpty);
+    expect(logs.last, 'Glitch Assistant skipped Episode 6: no video jobs');
+  });
+
+  test('an assistant that fails at the origin hands the chapter to the phone '
+      'and logs where it failed', () async {
+    await add(2);
+    final running = build(video);
+    await running.start();
+    await running.idle();
+    expect(stage(2), DownloadStageGlitch.handed);
+    jobs[puts.single['key']]!
+      ..['state'] = 'failed'
+      ..['error'] = 'origin_http_503'
+      ..['http_status'] = 503;
+    await untilGlitch(() => stage(2) == DownloadStageGlitch.complete);
+    await running.idle();
+    expect(File(output(2)).readAsBytesSync(), originBytes);
+    expect(puts.length, 1);
+    expect(logs, [
+      'Glitch Assistant declined Episode 2: origin_http_503 (HTTP 503)',
+    ]);
   });
 }

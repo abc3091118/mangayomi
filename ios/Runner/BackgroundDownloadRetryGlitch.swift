@@ -8,4 +8,9 @@ enum BackgroundDownloadRetryGlitch {
     return [NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost, NSURLErrorNotConnectedToInternet,
       NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed].contains(error.code)
   }
+
+  static func delay(attempts: Int, retryAfter: String?) -> TimeInterval {
+    let asked = TimeInterval(retryAfter?.trimmingCharacters(in: .whitespaces) ?? "") ?? 0
+    return max(pow(2, Double(attempts + 1)), min(max(asked, 0), 60))
+  }
 }

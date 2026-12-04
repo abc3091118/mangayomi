@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice; // GLITCH
 import 'package:mangayomi/glitch/modules/library/tv_home_options_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -130,7 +129,7 @@ Future<void> _showHiddenCategoriesDialog(
     return;
   }
   // Picking one shows it again.
-  final category = await showMakotoChoice<Category>( // GLITCH
+  final category = await showShioriChoice<Category>(
     context,
     title: context.l10n.hidden_categories,
     options: [

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 ({String tooltip, Widget icon, List<ShioriMenuItem> items})
 novelTranslationStatusGlitch(

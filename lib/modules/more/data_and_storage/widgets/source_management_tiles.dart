@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,7 +143,7 @@ Future<void> _deleteSource(BuildContext context, WidgetRef ref) async {
     return;
   }
 
-  final group = await showMakotoChoice<LibrarySourceGroup>( // GLITCH
+  final group = await showShioriChoice<LibrarySourceGroup>(
     context,
     title: l10n.delete_source_pick_title,
     options: [
@@ -279,7 +278,7 @@ Future<void> _mergeDuplicateManga(BuildContext context, WidgetRef ref) async {
     return;
   }
 
-  final picked = await showMakotoChoice<_TaggedMangaCluster>( // GLITCH
+  final picked = await showShioriChoice<_TaggedMangaCluster>(
     context,
     title: l10n.merge_manga_pick_title,
     options: [
@@ -305,7 +304,7 @@ Future<void> _mergeDuplicateManga(BuildContext context, WidgetRef ref) async {
 
   // The series with the most chapters comes first and is the likely
   // keeper; the choice closes the sheet.
-  final primary = await showMakotoChoice<Manga>( // GLITCH
+  final primary = await showShioriChoice<Manga>(
     context,
     title: l10n.merge_manga_choose_primary_title,
     message: l10n.merge_manga_choose_primary_message,

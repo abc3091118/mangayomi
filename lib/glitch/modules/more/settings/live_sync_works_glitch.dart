@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 import 'dart:convert';
 
@@ -153,7 +153,7 @@ class _LiveSyncWorksScreenGlitchState
           : Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: context.makoto.contentWidth,
+                  maxWidth: ShioriLayout.contentWidth,
                 ),
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(

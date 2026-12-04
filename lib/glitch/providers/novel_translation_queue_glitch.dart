@@ -214,7 +214,11 @@ class NovelTranslationQueueGlitch
               pageTranslateOverrideProviderGlitch(manga.id!).future,
             ) ??
             await ref.read(pageTranslateProviderGlitch.future);
-        if (!setting.enabled || !setting.useAssistant) continue;
+        if (!setting.enabled ||
+            setting.translator ==
+                PageTranslateSettingGlitch.translatorPlatform) {
+          continue;
+        }
         final source = setting.resolvedSource(manga.lang);
         final target = setting.resolvedTarget(
           ref.read(l10nLocaleStateProvider),
@@ -344,7 +348,8 @@ class NovelTranslationQueueGlitch
       );
       final PageTranslateSettingGlitch setting =
           override ?? await ref.read(pageTranslateProviderGlitch.future);
-      if (!setting.enabled || !setting.useAssistant) {
+      if (!setting.enabled ||
+          setting.translator == PageTranslateSettingGlitch.translatorPlatform) {
         await cancel(id);
         return;
       }
@@ -373,7 +378,9 @@ class NovelTranslationQueueGlitch
           final value = next.asData?.value;
           if (value != null &&
               (!value.enabled ||
-                  !value.useAssistant ||
+                  value.translator != setting.translator ||
+                  value.translator ==
+                      PageTranslateSettingGlitch.translatorPlatform ||
                   value.resolvedSource(manga.lang) != source ||
                   value.resolvedTarget(locale) != target)) {
             cancellation.cancel();
@@ -384,7 +391,7 @@ class NovelTranslationQueueGlitch
       final assistant = await ref.read(
         remoteUpscaleConfigProviderGlitch.future,
       );
-      if (assistant.url.trim().isEmpty) {
+      if (setting.useAssistant && assistant.url.trim().isEmpty) {
         throw const HttpException('Set the Glitch Assistant address');
       }
       final (html, _) = await ref
@@ -401,6 +408,7 @@ class NovelTranslationQueueGlitch
           series: '${manga.source}/${manga.name}',
           chapter: chapter.name,
           jobIdentity: job.identity,
+          translator: setting.translator,
           cancellation: cancellation,
         );
         cancellation.throwIfCancelled();

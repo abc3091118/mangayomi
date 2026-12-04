@@ -63,6 +63,8 @@ class _NovelTranslateViewGlitchState
     super.dispose();
   }
 
+  String _translator = PageTranslateSettingGlitch.translatorAssistant;
+
   Future<void> _start(
     Object key,
     String html,
@@ -91,7 +93,8 @@ class _NovelTranslateViewGlitchState
         }
         return;
       }
-      if (assistant.url.trim().isEmpty) {
+      if (_translator == PageTranslateSettingGlitch.translatorAssistant &&
+          assistant.url.trim().isEmpty) {
         throw HttpException(
           ko
               ? '더보기에서 글리치 어시스턴트 주소를 설정해야 합니다.'
@@ -115,6 +118,7 @@ class _NovelTranslateViewGlitchState
         target: target,
         series: novel == null ? null : '${novel.source}/${novel.name}',
         chapter: widget.chapter.name,
+        translator: _translator,
         cancellation: cancel,
       );
       if (!mounted || _requested != key || !identical(_cancellation, cancel)) {
@@ -222,10 +226,12 @@ class _NovelTranslateViewGlitchState
             false,
       ),
     );
+    _translator = setting?.translator ?? _translator;
     final key =
         html != null &&
             setting?.enabled == true &&
-            setting?.useAssistant == true &&
+            setting?.translator !=
+                PageTranslateSettingGlitch.translatorPlatform &&
             assistant != null &&
             source != target &&
             !_cleared &&

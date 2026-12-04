@@ -2,12 +2,10 @@ import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
@@ -15,14 +13,6 @@ import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/services/downloaded_chapter.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-
-class _Paths extends PathProviderPlatform {
-  _Paths(this.path);
-  final String path;
-  @override
-  Future<String?> getApplicationSupportPath() async => path;
-}
 
 class _Disabled extends DownloadTranslateSettingNotifierGlitch {
   @override
@@ -84,6 +74,7 @@ void main() {
             required source,
             required target,
             ocr = PageTranslateSettingGlitch.ocrPlatform,
+            translator = PageTranslateSettingGlitch.translatorPlatform,
             series,
             chapter,
             page,
@@ -98,91 +89,6 @@ void main() {
       ('${directory.path}/001.jpg', 'ja', 'ko', 'Src/Work', 'Ch 1', 0),
       ('${directory.path}/002.png', 'ja', 'ko', 'Src/Work', 'Ch 1', 1),
     ]);
-  });
-
-  test('notes the assistant kept aside are keyed by the final page bytes and '
-      'pages without one fall back', () async {
-    final previous = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _Paths(directory.path);
-    addTearDown(() => PathProviderPlatform.instance = previous);
-    const block = TranslatedBlockGlitch(
-      Rect.fromLTWH(0.1, 0.2, 0.3, 0.4),
-      'おい',
-      'おい!',
-      plain: false,
-    );
-    await writeDeferredTranslationGlitch(
-      3,
-      [
-        [block],
-        null,
-      ],
-      source: 'ja',
-      target: 'ko',
-      ocr: 'assistant:nova',
-      assistant: ' http://a ',
-    );
-    Future<List<List<TranslatedBlockGlitch>?>?> read(String target) =>
-        readDeferredTranslationGlitch(
-          3,
-          source: 'ja',
-          target: target,
-          ocr: 'assistant:nova',
-          assistant: 'http://a',
-        );
-    expect(await read('en'), isNull);
-    final kept = (await read('ko'))!;
-    final fallback = <int?>[];
-    await translateDownloadedChapterGlitch(
-      chapter: chapter,
-      downloaded: DownloadedChapter.fromPages(directory, pageFiles: pages(2)),
-      setting: const PageTranslateSettingGlitch(
-        enabled: true,
-        ocr: 'assistant:nova',
-      ),
-      locale: const Locale('ko'),
-      archivePages: (_) async => throw StateError('no archive'),
-      translate: deferredTranslatePageGlitch(
-        kept,
-        assistant: 'http://a',
-        fallback:
-            (
-              path, {
-              required source,
-              required target,
-              ocr = PageTranslateSettingGlitch.ocrPlatform,
-              series,
-              chapter,
-              page,
-              cancellation,
-            }) async {
-              fallback.add(page);
-              return null;
-            },
-      ),
-    );
-    expect(fallback, [1]);
-    final digest = await sha256
-        .bind(File('${directory.path}/001.jpg').openRead())
-        .first;
-    final key = sha256.convert(
-      utf8.encode(
-        jsonEncode([
-          'page-v2',
-          '$digest',
-          'ja',
-          'ko',
-          'assistant:nova',
-          jsonEncode(['http://a', 'Src/Work']),
-        ]),
-      ),
-    );
-    final stored = jsonDecode(
-      File('${directory.path}/glitch_translate/$key.json').readAsStringSync(),
-    ) as List;
-    expect(stored.single, containsPair('t', 'おい!'));
-    await deleteDeferredTranslationGlitch(3);
-    expect(await read('ko'), isNull);
   });
 
   test(
@@ -205,6 +111,7 @@ void main() {
                 required source,
                 required target,
                 ocr = PageTranslateSettingGlitch.ocrPlatform,
+                translator = PageTranslateSettingGlitch.translatorPlatform,
                 series,
                 chapter,
                 page,
@@ -235,6 +142,7 @@ void main() {
               required source,
               required target,
               ocr = PageTranslateSettingGlitch.ocrPlatform,
+              translator = PageTranslateSettingGlitch.translatorPlatform,
               series,
               chapter,
               page,
@@ -256,6 +164,7 @@ void main() {
       required String source,
       required String target,
       String ocr = PageTranslateSettingGlitch.ocrPlatform,
+      String translator = PageTranslateSettingGlitch.translatorPlatform,
       String? series,
       String? chapter,
       int? page,
@@ -396,6 +305,7 @@ void main() {
               required source,
               required target,
               ocr = PageTranslateSettingGlitch.ocrPlatform,
+              translator = PageTranslateSettingGlitch.translatorPlatform,
               series,
               chapter,
               page,

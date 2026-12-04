@@ -3,7 +3,7 @@ import 'package:mangayomi/glitch/modules/reader_common/page_translate_settings_g
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/main_view/menu_always_glitch.dart';
 import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';

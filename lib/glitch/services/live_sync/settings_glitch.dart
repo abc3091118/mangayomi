@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
+import 'package:mangayomi/utils/error_toast.dart';
 
 final liveSyncSettingKeysGlitch = {
   'sni_fragmentation',
@@ -39,20 +40,24 @@ class LiveSyncSettingsControllerGlitch extends AsyncNotifier<Set<String>> {
   Future<Set<String>> build() async {
     final file = await ref.watch(liveSyncSettingsFileProviderGlitch);
     if (!await file.exists()) return {...liveSyncSettingKeysGlitch};
-    final json = jsonDecode(await file.readAsString());
+    Object? json;
+    try {
+      json = jsonDecode(await file.readAsString());
+    } catch (e, st) {
+      recordError(e, stack: st, source: 'live_sync settings selection');
+      return {};
+    }
     final enabled = json is List ? json : null;
     final list = enabled ?? (json is Map ? json['disabled'] : null);
-    if (list is! List ||
-        list.any(
-          (key) =>
-              key != 'smooth_page_transition' &&
-              !liveSyncLocalSettingGroupsGlitch.contains(key) &&
-              !liveSyncSettingKeysGlitch.contains(key),
-        )) {
-      throw const FormatException('Invalid settings selection');
+    if (list is! List) {
+      recordError(
+        'Invalid settings selection',
+        source: 'live_sync settings selection',
+      );
+      return {};
     }
     final keys = list
-        .cast<String>()
+        .whereType<String>()
         .where(liveSyncSettingKeysGlitch.contains)
         .toSet();
     return enabled != null ? keys : liveSyncSettingKeysGlitch.difference(keys);

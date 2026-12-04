@@ -1,6 +1,6 @@
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/glitch/modules/anime/player_chrome_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
@@ -20,7 +20,7 @@ void main() {
     Future<void> pump({double top = 24, double toolbar = kToolbarHeight}) =>
         tester.pumpWidget(
           MaterialApp(
-            theme: buildMakotoTheme(
+            theme: buildShioriTheme(
               brightness: Brightness.light,
               colors: FlexColor.schemesList[2].light,
               tintSurfaces: false,
@@ -43,7 +43,7 @@ void main() {
         );
     await pump();
     expect(header!.first, isA<SizedBox>());
-    expect(header!.last, isA<MakotoPageHeader>());
+    expect(header!.last, isA<ShioriPageHeader>());
     expect(tester.getTopLeft(find.byType(AppBar)).dy, 24);
     expect(tester.getSize(find.byType(AppBar)).height, kToolbarHeight);
     expect(tester.getTopLeft(find.text('More')).dx, 16);

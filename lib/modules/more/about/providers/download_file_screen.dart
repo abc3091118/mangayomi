@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import '../../../../glitch/modules/more/about/providers/desktop_update_dialog_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/shared_storage_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/about/providers/apk_stream_glitch.dart'; // GLITCH
@@ -177,6 +178,7 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
         ),
         if (!_isDownloading)
           ShioriButton(
+            autofocus: isTv, // GLITCH
             icon: _errorMessage != null
                 ? Symbols.refresh_rounded
                 : _installsHere
@@ -335,7 +337,7 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
                           _section(context, section),
                       ],
                     ),
-            ),
+            ).wrapGlitch((child) => ExcludeFocus(excluding: isTv, child: child)), // GLITCH
           ),
         ),
       ),

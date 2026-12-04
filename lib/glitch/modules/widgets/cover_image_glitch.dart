@@ -1,4 +1,4 @@
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/glitch/utils/thumbnail_provider_glitch.dart';

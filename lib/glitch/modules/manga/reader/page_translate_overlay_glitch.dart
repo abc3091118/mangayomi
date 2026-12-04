@@ -9,7 +9,7 @@ import 'dart:math' as math;
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/modules/manga/reader/providers/reader_controller_provider.dart';
 import 'package:mangayomi/modules/manga/reader/subsampling_scale_image_view/subsampling_scale_image_view.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
@@ -86,13 +86,15 @@ class _PageTranslateOverlayGlitchState
     String target,
     bool crop,
     String ocr,
+    String translator,
   ) async {
-    final key = '$source|$target|$crop|$ocr|${widget.data.hashCode}';
+    final key =
+        '$source|$target|$crop|$ocr|$translator|${widget.data.hashCode}';
     if (_requested == key) return;
     _cancel();
     translateForegroundGlitch.value++;
     try {
-      await _translate(key, source, target, crop, ocr);
+      await _translate(key, source, target, crop, ocr, translator);
     } finally {
       translateForegroundGlitch.value--;
     }
@@ -104,6 +106,7 @@ class _PageTranslateOverlayGlitchState
     String target,
     bool crop,
     String ocr,
+    String translator,
   ) async {
     final cancellation = _cancellation = GlitchRequestCancellation();
     _blocks = null;
@@ -111,7 +114,10 @@ class _PageTranslateOverlayGlitchState
     final data = widget.data;
     final ko = context.koGlitch;
     final spinner = toastSpinnerGlitch(context);
-    final assistant = PageTranslateSettingGlitch.isAssistant(ocr);
+    final platformTranslate =
+        translator == PageTranslateSettingGlitch.translatorPlatform;
+    final assistant =
+        ocr != PageTranslateSettingGlitch.ocrPlatform && !platformTranslate;
     try {
       final supported =
           assistant ||
@@ -143,7 +149,7 @@ class _PageTranslateOverlayGlitchState
       cancellation.throwIfCancelled();
       if (mounted && widget.data == data && _requested == key) _crop = cropRect;
       final pair = '$source|$target';
-      if (!assistant && !_prepared.containsKey(pair)) {
+      if (platformTranslate && !_prepared.containsKey(pair)) {
         final dismiss = botToast(
           ko ? '번역 모델 준비 중' : 'Preparing translation model',
           second: 600,
@@ -161,7 +167,7 @@ class _PageTranslateOverlayGlitchState
           if (error is! GlitchRequestCancelled) _prepared.remove(pair);
           rethrow;
         }
-      } else if (!assistant) {
+      } else if (platformTranslate) {
         await _prepared[pair];
       }
       cancellation.throwIfCancelled();
@@ -171,10 +177,11 @@ class _PageTranslateOverlayGlitchState
         source: source,
         target: target,
         ocr: ocr,
+        translator: translator,
         cancellation: cancellation,
         series: manga == null ? null : '${manga.source}/${manga.name}',
-        chapter: data.chapter?.name,
-        page: data.pageIndex ?? data.index,
+        chapter: assistantChapterGlitch(data.chapter),
+        page: data.index ?? data.pageIndex,
         onStage: (stage) {
           if (mounted && widget.data == data && _requested == key) {
             setState(() => _stage = translateStageFromGlitch(stage));
@@ -251,7 +258,7 @@ class _PageTranslateOverlayGlitchState
       _cancel();
       return const SizedBox.shrink();
     }
-    unawaited(_start(source, target, crop, setting.ocr));
+    unawaited(_start(source, target, crop, setting.ocr, setting.translator));
     final blocks = _blocks;
     final stage =
         _stage ??

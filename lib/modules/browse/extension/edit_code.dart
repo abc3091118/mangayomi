@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoSheet; // GLITCH
 // shiori-file: a code editor: its syntax colours and type are the editor's, not the app's
 import 'dart:async';
 
@@ -140,7 +139,7 @@ class _CodeEditorPageState extends ConsumerState<CodeEditorPage> {
   _CodeView _view = _CodeView.code;
 
   Future<String?> filterDialog(BuildContext context) {
-    return showMakotoSheet<String>( // GLITCH
+    return showShioriSheet<String>(
       context,
       title: context.l10n.filter,
       builder: (sheetContext) => StatefulBuilder(

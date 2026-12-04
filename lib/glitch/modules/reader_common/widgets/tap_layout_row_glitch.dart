@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/widgets/both_edges_navigation_glitch.dart';
 

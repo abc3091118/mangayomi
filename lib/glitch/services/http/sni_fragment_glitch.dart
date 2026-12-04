@@ -808,3 +808,19 @@ List<Uint8List> glitchSplitClientHello(Uint8List record, {int parts = 3}) {
   } catch (_) {}
   return null;
 }
+
+Map<String, Object?>? assistantNetworkGlitch() {
+  final config = GlitchSniProxy.lastConfig;
+  final sni = GlitchSniProxy.active ? config : null;
+  final doh = GlitchSniProxy.dnsFromSettings().provider;
+  final insecure = config?.ignoreCertificateErrors ?? false;
+  if (sni == null && doh == null && !insecure) return null;
+  return {
+    if (sni != null) ...{
+      'sni_fragments': sni.fragments,
+      'sni_delay_ms': sni.delayMs,
+    },
+    if (doh != null) 'doh': doh.url,
+    if (insecure) 'insecure': true,
+  };
+}

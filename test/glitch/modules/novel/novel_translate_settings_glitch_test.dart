@@ -34,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Assistant translation'), findsOneWidget);
     expect(find.text('Overlay translation'), findsNothing);
-    expect(find.text('Glitch Assistant'), findsNothing);
+    expect(find.text('Glitch Assistant'), findsOneWidget);
     expect(
       tester.widget<ShioriSwitchRow>(find.byType(ShioriSwitchRow)).value,
       isFalse,

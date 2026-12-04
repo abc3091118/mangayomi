@@ -1,4 +1,4 @@
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/modules/main_view/widgets/nav_badges.dart';
 import 'package:material_ui/material_ui.dart';
 

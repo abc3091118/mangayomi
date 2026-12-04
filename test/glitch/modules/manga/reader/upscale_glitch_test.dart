@@ -7,7 +7,7 @@ import 'package:mangayomi/glitch/services/extension_upscale_glitch.dart';
 
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1150,7 +1150,7 @@ void main() {
       );
       expect(
         tester
-            .widget<MakotoStatusDot>(
+            .widget<ShioriStatusDot>(
               find.byKey(const ValueKey('upscale-current-stage')),
             )
             .color,

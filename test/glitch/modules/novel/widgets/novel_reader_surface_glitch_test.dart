@@ -4,6 +4,7 @@ import 'package:mangayomi/glitch/utils/duo_reserved_regions_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_reader_surface_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/widgets/reader_app_bar_glitch.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 
 class _ReaderTheme extends NovelReaderThemeState {
@@ -132,6 +133,72 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('body keeps the immersive insets while the menu shows the bars', (
+    tester,
+  ) async {
+    const bodyKey = ValueKey('body');
+    const barKey = ValueKey('bar');
+    final padding = ValueNotifier(EdgeInsets.zero);
+    final size = ValueNotifier(const Size(400, 500));
+    addTearDown(padding.dispose);
+    addTearDown(size.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListenableBuilder(
+          listenable: Listenable.merge([padding, size]),
+          builder: (context, _) => MediaQuery(
+            data: MediaQueryData(size: size.value, padding: padding.value),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox.fromSize(
+                size: size.value,
+                child: NovelReaderSafeAreaGlitch(
+                  child: Stack(
+                    children: [
+                      const SizedBox.expand(key: bodyKey),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: ReaderBarPaddingGlitch(
+                          isVisible: true,
+                          fullScreen: true,
+                          child: const SizedBox(key: barKey, height: 48),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final body = find.byKey(bodyKey);
+    expect(tester.getTopLeft(body).dy, 0);
+    expect(tester.getSize(body).height, 500);
+    expect(tester.getTopLeft(find.byKey(barKey)).dy, 0);
+    padding.value = const EdgeInsets.only(top: 24, bottom: 48);
+    await tester.pump();
+    expect(tester.getTopLeft(body).dy, 0);
+    expect(tester.getSize(body).height, 500);
+    expect(tester.getTopLeft(find.byKey(barKey)).dy, 24);
+    padding.value = EdgeInsets.zero;
+    await tester.pump();
+    expect(tester.getSize(body).height, 500);
+    padding.value = const EdgeInsets.only(top: 59, bottom: 34);
+    size.value = const Size(500, 400);
+    await tester.pump();
+    expect(tester.getTopLeft(body).dy, 59);
+    expect(tester.getSize(body).height, 400 - 59 - 34);
+    expect(tester.getTopLeft(find.byKey(barKey)).dy, 59);
+    padding.value = const EdgeInsets.only(top: 59, bottom: 34);
+    await tester.pump();
+    expect(tester.getTopLeft(body).dy, 59);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('window insets and footer reduce page constraints exactly once', (
     tester,

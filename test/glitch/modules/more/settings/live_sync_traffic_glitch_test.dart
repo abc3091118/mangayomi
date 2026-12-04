@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/more/settings/live_sync_traffic_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/traffic_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';

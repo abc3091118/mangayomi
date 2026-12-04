@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -213,7 +212,7 @@ class AppearanceScreen extends ConsumerWidget {
     // The choice sheet answers null when dismissed, so the default font
     // needs a value of its own.
     const defaultFont = '';
-    final picked = await showMakotoChoice<String>( // GLITCH
+    final picked = await showShioriChoice<String>(
       context,
       title: context.l10n.font,
       searchHint: context.l10n.search,

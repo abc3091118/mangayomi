@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/more/settings/live_sync_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/unsynced_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';

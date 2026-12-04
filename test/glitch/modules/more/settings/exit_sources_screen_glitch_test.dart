@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/more/settings/exit_sources_screen_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';

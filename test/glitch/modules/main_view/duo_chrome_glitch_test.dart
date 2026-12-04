@@ -15,7 +15,7 @@ import 'package:mangayomi/providers/browse_state_provider.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/router/router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 class _Order extends NavigationOrderState {
   @override
@@ -158,7 +158,7 @@ void main() {
         );
         expect(
           tester.getCenter(tabs).dx,
-          closeTo(466 - MakotoTokens.base.columnCenter, 0.5),
+          closeTo(466 - ShioriLayout.columnCenter, 0.5),
         );
         expect(
           tester.getBottomLeft(tabs).dy,
@@ -188,7 +188,7 @@ void main() {
         expect(tester.getTopLeft(find.text('library')).dx, lessThan(382));
         expect(
           tester.getCenter(find.byIcon(Symbols.book_rounded)).dx,
-          closeTo(466 - MakotoTokens.base.columnCenter, 0.5),
+          closeTo(466 - ShioriLayout.columnCenter, 0.5),
         );
         expect(contentRightInset, 0);
         expect(tester.getSize(tabs).width, 48 + ShioriSpace.s8);
@@ -230,7 +230,7 @@ void main() {
         expect(tester.getSize(back.first), const Size(48, 48));
         expect(
           tester.getCenter(back.first).dx,
-          closeTo(466 - MakotoTokens.base.columnCenter, 0.5),
+          closeTo(466 - ShioriLayout.columnCenter, 0.5),
         );
 
         await tester.tap(find.byKey(const ValueKey('duo-back')));
@@ -263,20 +263,14 @@ void main() {
           const Size(56, 240 - ShioriSpace.s8 - kToolbarHeight),
         );
         expect(tester.getTopLeft(status).dy, kToolbarHeight);
-        expect(
-          tester.getCenter(status).dx,
-          466 - MakotoTokens.base.columnCenter,
-        );
+        expect(tester.getCenter(status).dx, 466 - ShioriLayout.columnCenter);
         DuoReservedRegionsGlitch.regions.value = const [
           Rect.fromLTRB(360.0, 0.0, 490.0, 240.0),
         ];
         await DuoReservedRegionsGlitch.refresh();
         await tester.pumpAndSettle();
         expect(tester.getSize(status).width, 56);
-        expect(
-          tester.getCenter(status).dx,
-          466 - MakotoTokens.base.columnCenter,
-        );
+        expect(tester.getCenter(status).dx, 466 - ShioriLayout.columnCenter);
         expect(tester.getCenter(readerBack).dx, tester.getCenter(status).dx);
         expect(tester.getRect(status).right, lessThan(466));
         expect(tester.getTopLeft(readerBack).dy, 240 + ShioriSpace.s8);
@@ -352,7 +346,7 @@ void main() {
         expect(readerBack, findsOneWidget);
         expect(
           tester.getCenter(readerBack).dx,
-          closeTo(466 - MakotoTokens.base.columnCenter, 0.5),
+          closeTo(466 - ShioriLayout.columnCenter, 0.5),
         );
         syncReaderChromeGlitch(false);
         await tester.pumpAndSettle();

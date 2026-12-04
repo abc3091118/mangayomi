@@ -1,7 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_reserved_regions_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/widgets/system_bars_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,6 +95,59 @@ class NovelReaderBodyGlitch extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class NovelReaderSafeAreaGlitch extends StatefulWidget {
+  const NovelReaderSafeAreaGlitch({
+    super.key,
+    this.top = true,
+    this.bottom = true,
+    this.right = true,
+    required this.child,
+  });
+
+  final bool top, bottom, right;
+  final Widget child;
+
+  @override
+  State<NovelReaderSafeAreaGlitch> createState() =>
+      _NovelReaderSafeAreaGlitchState();
+}
+
+class _NovelReaderSafeAreaGlitchState extends State<NovelReaderSafeAreaGlitch> {
+  Size? _size;
+  late EdgeInsets _kept;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = MediaQuery.of(context);
+    final live = data.padding;
+    if (_size != data.size) {
+      _size = data.size;
+      _kept = live;
+    }
+    _kept = EdgeInsets.only(
+      top: math.min(_kept.top, live.top),
+      bottom: math.min(_kept.bottom, live.bottom),
+    );
+    final top = widget.top ? _kept.top : 0.0;
+    final bottom = widget.bottom ? _kept.bottom : 0.0;
+    final right = widget.right ? live.right : 0.0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(live.left, top, right, bottom),
+      child: MediaQuery(
+        data: data.copyWith(
+          padding: EdgeInsets.fromLTRB(
+            0,
+            live.top - top,
+            live.right - right,
+            live.bottom - bottom,
+          ),
+        ),
+        child: widget.child,
+      ),
     );
   }
 }

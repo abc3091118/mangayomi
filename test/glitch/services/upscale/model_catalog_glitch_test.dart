@@ -11,11 +11,12 @@ void main() {
       File('tool/upscale_models_v1_glitch.json').readAsStringSync(),
     ) as Map;
     expect(upscaleModelRevisionGlitch, 1);
-    expect(upscaleModelCatalogGlitch.length, 10);
+    expect(upscaleModelCatalogGlitch.length, 12);
     final android = UpscaleModelStoreGlitch(platform: 'android');
     addTearDown(android.dispose);
     expect(android.spec(1), legacy['desktop-1']);
     for (final entry in upscaleModelCatalogGlitch.entries) {
+      if (!legacy.containsKey(entry.key)) continue;
       final files = entry.value['files'] as Map;
       final previous = legacy[entry.key]['files'] as Map;
       expect(files['LICENSE.txt'], previous['LICENSE.txt']);

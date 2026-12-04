@@ -216,18 +216,5 @@ void main() {
       target: 'ko',
     );
     expect(read.single.target, '원문');
-    await storePageTranslationGlitch(
-      page.path,
-      [block],
-      source: 'ja',
-      target: 'ko',
-      ocr: PageTranslateSettingGlitch.ocrPlatform,
-      series: 'src/name',
-      assistant: 'http://assistant ',
-    );
-    expect(
-      key(jsonEncode(['http://assistant', 'src/name'])).existsSync(),
-      isTrue,
-    );
   });
 }

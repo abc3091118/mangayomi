@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/glitch/modules/novel/utils/novel_measured_paginator_glitch.dart';
 import 'package:mangayomi/modules/novel/utils/novel_paginator.dart';

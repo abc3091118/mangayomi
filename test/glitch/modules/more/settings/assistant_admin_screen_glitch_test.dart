@@ -50,6 +50,11 @@ class _Fake {
     'CastListen': '',
     'CastPublicUrl': '',
     'DownloadMaxBytes': 16 << 30,
+    'SniFragment': false,
+    'SniFragments': 3,
+    'SniDelayMs': 2,
+    'Doh': false,
+    'DohUrl': 'https://cloudflare-dns.com/dns-query',
     'TranslateMangaInstructions': 'manga rule',
     'TranslateNovelInstructions': '',
   };
@@ -303,7 +308,9 @@ void main() {
       'Error · binding udp port 53: Address already in use',
     );
 
-    await tester.tap(find.widgetWithText(ShioriSwitchRow, 'Exit node'));
+    await tester.tap(
+      find.widgetWithText(ShioriSwitchRow, 'WireGuard exit node'),
+    );
     await tester.pump();
     await fake.settle(tester);
     expect(fake.calls.last, [
@@ -323,16 +330,19 @@ void main() {
       (key, _) =>
           key.startsWith('Cast') ||
           key == 'DownloadMaxBytes' ||
+          key.startsWith('Sni') ||
+          key.startsWith('Doh') ||
           key.endsWith('Instructions'),
     );
     await fake.open(tester);
     expect(find.text('WIREGUARD EXIT NODE'), findsNothing);
-    expect(find.text('WIREGUARD STATUS'), findsNothing);
-    expect(find.text('Exit node'), findsNothing);
+    expect(find.text('WireGuard exit node'), findsNothing);
     expect(find.text('CAST RELAY'), findsNothing);
     expect(find.text('DELEGATED DOWNLOADS'), findsNothing);
+    expect(find.text('NETWORK'), findsNothing);
+    expect(find.text('SNI fragmentation'), findsNothing);
     expect(find.text('TRANSLATION INSTRUCTIONS'), findsNothing);
-    expect(find.text('EXTERNAL AI'), findsOneWidget);
+    expect(find.text('TRANSLATION'), findsOneWidget);
     await fake.close(tester);
   });
 
@@ -412,6 +422,66 @@ void main() {
     await fake.close(tester);
   });
 
+  testWidgets('network settings save and validate', (tester) async {
+    final fake = _Fake();
+    await fake.open(tester);
+    expect(_subtitle(tester, 'SniFragments'), '3');
+    expect(_subtitle(tester, 'SniDelayMs'), '2');
+    expect(_subtitle(tester, 'DohUrl'), 'https://cloudflare-dns.com/dns-query');
+
+    await tester.tap(find.widgetWithText(ShioriSwitchRow, 'SNI fragmentation'));
+    await tester.pump();
+    await fake.settle(tester);
+    expect(fake.calls.last, [
+      '/api/settings',
+      {'SniFragment': true},
+    ]);
+
+    await tester.tap(find.text('Fragments'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '9');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '5');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await fake.settle(tester);
+    expect(fake.calls.last, [
+      '/api/settings',
+      {'SniFragments': 5},
+    ]);
+    expect(_subtitle(tester, 'SniFragments'), '5');
+
+    await tester.tap(find.widgetWithText(ShioriSwitchRow, 'DNS over HTTPS'));
+    await tester.pump();
+    await fake.settle(tester);
+    expect(fake.calls.last, [
+      '/api/settings',
+      {'Doh': true},
+    ]);
+
+    await tester.tap(find.text('DoH address'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'cloudflare');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField),
+      'https://dns.google/dns-query',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await fake.settle(tester);
+    expect(fake.calls.last, [
+      '/api/settings',
+      {'DohUrl': 'https://dns.google/dns-query'},
+    ]);
+    expect(_subtitle(tester, 'DohUrl'), 'https://dns.google/dns-query');
+    await fake.close(tester);
+  });
+
   testWidgets('WireGuard settings without a peer list show status only', (
     tester,
   ) async {
@@ -460,6 +530,11 @@ void main() {
       'CastPublicUrl',
       'cast-status',
       'DownloadMaxBytes',
+      'SniFragment',
+      'SniFragments',
+      'SniDelayMs',
+      'Doh',
+      'DohUrl',
       'TranslateMangaInstructions',
       'TranslateNovelInstructions',
       'tool-janai',
@@ -476,25 +551,28 @@ void main() {
     expect(find.text('0.9.44'), findsOneWidget);
     expect(find.text('Series'), findsOneWidget);
     expect(find.byTooltip('Delete'), findsOneWidget);
-    final tops = [
-      for (final title in [
-        'SERVER',
-        'CONNECTION',
-        'THROUGHPUT',
-        'MODELS',
-        'BEHAVIOR',
-        'WIREGUARD EXIT NODE',
-        'WIREGUARD STATUS',
-        'CAST RELAY',
-        'DELEGATED DOWNLOADS',
-        'EXTERNAL AI',
-        'TOOLS',
-        'TRANSLATION INSTRUCTIONS',
-        'TRANSLATION CACHE',
-      ])
-        tester.getTopLeft(find.text(title)).dy,
-    ];
-    expect(tops, [...tops]..sort());
+    expect(
+      [
+        for (final group in tester.widgetList<ShioriSettingsGroup>(
+          find.byType(ShioriSettingsGroup),
+        ))
+          group.title,
+      ],
+      [
+        'Server',
+        'Upscale',
+        'OCR',
+        'Translation',
+        'Delegated downloads',
+        'Cast relay',
+        'Network',
+        'WireGuard exit node',
+        'Logs',
+        'Models',
+        'Translation instructions',
+        'Translation cache',
+      ],
+    );
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('assistant-cache-clear'))).dy,
       greaterThan(tester.getTopLeft(find.text('Series')).dy),

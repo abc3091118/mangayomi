@@ -6,7 +6,7 @@ import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 class NeuralEngineTileGlitch extends ConsumerWidget {
   const NeuralEngineTileGlitch({super.key});

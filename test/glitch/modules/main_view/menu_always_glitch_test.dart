@@ -13,7 +13,7 @@ import 'package:mangayomi/providers/floating_navigation_bar_state_provider.dart'
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/router/router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart' show Symbols;
+import 'package:shiori/shiori.dart' show Symbols;
 
 class _Order extends NavigationOrderState {
   @override

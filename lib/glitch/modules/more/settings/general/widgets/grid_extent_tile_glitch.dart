@@ -1,4 +1,4 @@
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/providers/grid_extent_glitch.dart';
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';

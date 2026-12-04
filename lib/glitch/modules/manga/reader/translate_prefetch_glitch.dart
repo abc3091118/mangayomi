@@ -43,7 +43,10 @@ typedef TranslatePageGlitch = Future<List<TranslatedBlockGlitch>> Function(
   required String source,
   required String target,
   String ocr,
+  String translator,
   String? series,
+  String? chapter,
+  int? page,
   ValueChanged<String>? onStage,
   GlitchRequestCancellation? cancellation,
 });
@@ -57,7 +60,17 @@ class TranslatePrefetchGlitch {
   int _start = 0;
   PageTranslateSettingGlitch? _setting;
   Locale? _locale;
-  final _pending = SplayTreeMap<int, (String, String?, String?)>();
+  final _pending =
+      SplayTreeMap<
+        int,
+        ({
+          String path,
+          String? lang,
+          String? series,
+          String? chapter,
+          int? page,
+        })
+      >();
   final _resolved = <int, String?>{};
   final _stages = SplayTreeMap<int, TranslateStageGlitch>();
   bool _running = false;
@@ -85,7 +98,7 @@ class TranslatePrefetchGlitch {
       _amount > 0 &&
       _locale != null &&
       (_setting?.enabled ?? false) &&
-      (_setting?.useAssistant ?? false);
+      _setting?.translator != PageTranslateSettingGlitch.translatorPlatform;
 
   void configure({
     required int amount,
@@ -180,9 +193,11 @@ class TranslatePrefetchGlitch {
     }
     final manga = page.chapter?.manga.value;
     _pending[index] = (
-      path,
-      manga?.lang,
-      manga == null ? null : '${manga.source}/${manga.name}',
+      path: path,
+      lang: manga?.lang,
+      series: manga == null ? null : '${manga.source}/${manga.name}',
+      chapter: assistantChapterGlitch(page.chapter),
+      page: page.index,
     );
     _stages[index] = TranslateStageGlitch.waiting;
     _publish();
@@ -215,10 +230,11 @@ class TranslatePrefetchGlitch {
         }
         final index = _pending.firstKey()!;
         if (!_earlierResolved(index)) break;
-        final (path, lang, series) = _pending.remove(index)!;
+        final pending = _pending.remove(index)!;
+        final path = pending.path;
         final setting = _setting!;
         final target = setting.resolvedTarget(_locale!);
-        final source = setting.resolvedSource(lang);
+        final source = setting.resolvedSource(pending.lang);
         if (source == target) {
           _stage(index, TranslateStageGlitch.ready);
           continue;
@@ -232,8 +248,11 @@ class TranslatePrefetchGlitch {
             source: source,
             target: target,
             ocr: setting.ocr,
+            translator: setting.translator,
             cancellation: cancellation,
-            series: series,
+            series: pending.series,
+            chapter: pending.chapter,
+            page: pending.page,
             onStage: (stage) {
               if (generation == _generation) {
                 _stage(index, translateStageFromGlitch(stage));

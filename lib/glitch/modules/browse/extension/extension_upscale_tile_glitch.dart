@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/services/extension_upscale_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 class ExtensionUpscaleTileGlitch<T extends Enum> extends ConsumerWidget {
   const ExtensionUpscaleTileGlitch({

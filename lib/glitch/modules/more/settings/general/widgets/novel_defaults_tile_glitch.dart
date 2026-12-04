@@ -1,6 +1,6 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:mangayomi/glitch/modules/reader_common/widgets/tap_layout_row_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
@@ -63,6 +63,19 @@ class NovelDefaultsTilesGlitch extends ConsumerWidget {
           title: ko ? '회차 준비 페이지 건너뛰기' : 'Skip chapter transition page',
           value: config.skipChapterPage,
           onChanged: (value) => save(() => notifier.setSkipChapterPage(value)),
+        ),
+        ShioriSliderRow(
+          key: const ValueKey('glitch-novel-paragraph-spacing'),
+          title: ko ? '문단 간격' : 'Paragraph spacing',
+          value: config.paragraphSpacing.toDouble(),
+          min: 0,
+          max: 40,
+          divisions: 40,
+          valueLabel: (v) => '${v.round()} px',
+          defaultValue: 8,
+          onReset: () => save(() => notifier.setParagraphSpacing(8)),
+          resetTooltip: l10n.reset,
+          onChanged: (v) => save(() => notifier.setParagraphSpacing(v.round())),
         ),
       ],
     );

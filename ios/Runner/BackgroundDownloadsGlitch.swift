@@ -721,13 +721,15 @@ final class BackgroundDownloadsGlitch: NSObject, URLSessionDownloadDelegate {
     worker.async { self.refillTransfers(force: true) }
   }
 
-  private func retry(_ id: String, _ index: Int, status: Int? = nil, error: NSError? = nil) -> Bool {
+  private func retry(_ id: String, _ index: Int, status: Int? = nil, error: NSError? = nil,
+    retryAfter: String? = nil) -> Bool {
     guard let batch = batches[id], batch.phase == .transferring else { return false }
     let page = batch.pages[index]
     let attempts = page.attempts ?? 0
     guard BackgroundDownloadRetryGlitch.shouldRetry(attempts: attempts, status: status, error: error),
           let task = registerTask(id, index, page: page, wifiOnly: batch.wifiOnly ?? false) else { return false }
-    task.earliestBeginDate = Date().addingTimeInterval(pow(2, Double(attempts + 1)))
+    task.earliestBeginDate = Date().addingTimeInterval(
+      BackgroundDownloadRetryGlitch.delay(attempts: attempts, retryAfter: retryAfter))
     batches[id]?.pages[index].attempts = attempts + 1
     batches[id]?.pages[index].received = 0
     batches[id]?.pages[index].expected = nil
@@ -855,7 +857,8 @@ final class BackgroundDownloadsGlitch: NSObject, URLSessionDownloadDelegate {
     do {
       let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
       guard (200...299).contains(status) else {
-        if retry(id, index, status: status) { return }
+        let retryAfter = (downloadTask.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After")
+        if retry(id, index, status: status, retryAfter: retryAfter) { return }
         throw NSError(domain: "GlitchDownload", code: status, userInfo: [NSLocalizedDescriptionKey: "HTTP \(status)"])
       }
       let page = batches[id]!.pages[index]

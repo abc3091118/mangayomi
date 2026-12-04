@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice, showMakotoMultiChoice; // GLITCH
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -331,7 +330,7 @@ class _GeneralStateScreen extends ConsumerState<GeneralScreen> {
     int current,
     List<DoHProvider> providers,
   ) async {
-    final picked = await showMakotoChoice<int>( // GLITCH
+    final picked = await showShioriChoice<int>(
       context,
       title: context.l10n.dns_provider,
       selected: current,
@@ -447,7 +446,7 @@ class _UpdateRestrictionsRow extends ConsumerWidget {
           ? l10n.library_update_restrictions_none
           : selected.map(label).join(', '),
       onTap: () async {
-        final picked = await showMakotoMultiChoice<_UpdateRestriction>( // GLITCH
+        final picked = await showShioriMultiChoice<_UpdateRestriction>(
           context,
           title: l10n.library_update_restrictions,
           message: l10n.library_update_restrictions_subtitle,

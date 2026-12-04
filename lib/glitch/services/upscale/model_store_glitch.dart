@@ -67,7 +67,7 @@ class UpscaleModelStoreGlitch extends ChangeNotifier {
       '${(await directory()).path}/glitch_models/$upscaleModelRevisionGlitch/$platform',
     );
     await _root!.create(recursive: true);
-    for (final mode in [1, 2, 3, 4, 8]) {
+    for (final mode in [1, 2, 3, 4, 8, 20]) {
       for (final path in [
         '${_root!.path}/$mode.part',
         '${_root!.path}/$mode.zip.part',

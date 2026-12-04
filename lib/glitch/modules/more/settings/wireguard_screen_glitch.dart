@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_assistant_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
@@ -340,7 +340,7 @@ class _WireguardScreenStateGlitch extends ConsumerState<WireguardScreenGlitch>
 
   Future<void> _actions(ExitNodeGlitch node) async {
     final ko = _ko;
-    final action = await showMakotoChoice<String>(
+    final action = await showShioriChoice<String>(
       context,
       title: node.name,
       options: [

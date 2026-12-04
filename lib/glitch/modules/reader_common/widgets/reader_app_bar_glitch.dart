@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_reserved_regions_glitch.dart';
 

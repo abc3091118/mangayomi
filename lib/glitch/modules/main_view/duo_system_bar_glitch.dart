@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/main_view/duo_chrome_glitch.dart';
 import 'package:mangayomi/glitch/modules/main_view/duo_glass_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';

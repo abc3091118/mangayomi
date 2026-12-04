@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/crop_rect_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/decoded_page_cache_glitch.dart';
@@ -47,7 +47,7 @@ class MangaUpscaleTileGlitch extends ConsumerWidget {
       onTap: !setting.hasValue
           ? null
           : () async {
-              final selection = await showMakotoChoice<String>(
+              final selection = await showShioriChoice<String>(
                 context,
                 title: title,
                 selected: setting.asData?.value.name,

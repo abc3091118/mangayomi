@@ -1,6 +1,8 @@
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as parser;
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_novel_job_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_translate_glitch.dart';
 
@@ -13,6 +15,7 @@ Future<String> translateNovelHtmlGlitch(
   String? series,
   String? chapter,
   String? jobIdentity,
+  String translator = PageTranslateSettingGlitch.translatorAssistant,
   required GlitchRequestCancellation cancellation,
 }) async {
   cancellation.throwIfCancelled();
@@ -49,8 +52,24 @@ Future<String> translateNovelHtmlGlitch(
     }
     counts.add(count);
   }
-  final translated =
-      jobIdentity != null && await assistantNovelJobsGlitch(url, token)
+  final cloud =
+      translator != PageTranslateSettingGlitch.translatorAssistant &&
+      translator != PageTranslateSettingGlitch.translatorPlatform;
+  if (cloud) await aiApiSettingGlitch.load();
+  final translated = cloud
+      ? await aiApiTranslateGlitch(
+          translator,
+          texts,
+          key: await AiApiKeysGlitch.read(translator),
+          model: aiApiSettingGlitch.current.model(translator),
+          source: source,
+          target: target,
+          instructions: aiApiSettingGlitch.current.novelInstructions,
+          novel: true,
+          cancellation: cancellation,
+          timeout: const Duration(minutes: 11),
+        )
+      : jobIdentity != null && await assistantNovelJobsGlitch(url, token)
       ? await assistantNovelJobGlitch(
           url,
           token,

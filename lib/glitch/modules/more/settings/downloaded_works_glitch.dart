@@ -1,6 +1,6 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 import 'dart:async';
 

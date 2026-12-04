@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoMultiChoice; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/eval/model/source_preference.dart';
@@ -82,7 +81,7 @@ class _SourcePreferenceWidgetState extends State<SourcePreferenceWidget> {
         subtitle: pref.summary,
         onTap: () async {
           // Saved on confirm, so dismissing the sheet changes nothing.
-          final picked = await showMakotoMultiChoice<String>( // GLITCH
+          final picked = await showShioriMultiChoice<String>(
             context,
             title: pref.title!,
             selected: {...?pref.values},

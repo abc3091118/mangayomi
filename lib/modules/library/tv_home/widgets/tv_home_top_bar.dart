@@ -1,3 +1,4 @@
+import 'package:mangayomi/glitch/modules/library/widgets/tv_library_refresh_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/widgets/hangul_keyboard_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
@@ -91,6 +92,7 @@ class TvHomeTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           _LibrarySettingsButton(settings: settings, entries: entries),
+          const TvLibraryRefreshGlitch(), // GLITCH
         ],
       ),
     );

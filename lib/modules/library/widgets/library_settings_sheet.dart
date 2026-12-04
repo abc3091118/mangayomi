@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoMultiChoice; // GLITCH
 import 'package:mangayomi/glitch/modules/library/tv_home_options_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
@@ -211,7 +210,7 @@ class _FilterTab extends ConsumerWidget {
             // The ones shown; all of them when none is ticked.
             subtitle: sources.$2.isEmpty ? null : sources.$2.join(', '),
             onTap: () async {
-              final picked = await showMakotoMultiChoice<String>( // GLITCH
+              final picked = await showShioriMultiChoice<String>(
                 context,
                 title: sourceFilterTitle,
                 confirmLabel: l10n.filter,

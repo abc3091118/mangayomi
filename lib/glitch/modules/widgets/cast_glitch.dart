@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
 
@@ -846,7 +846,7 @@ class _CastPanelGlitchState extends State<CastPanelGlitch> {
                             ? null
                             : () async {
                                 final mode =
-                                    await showMakotoChoice<
+                                    await showShioriChoice<
                                       MangaUpscaleModeGlitch
                                     >(
                                       context,

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/translate_status_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,7 +18,7 @@ void main() {
         MaterialApp(home: TranslateStatusGlitch(current: stage)),
       );
       final dots = tester
-          .widgetList<MakotoStatusDot>(find.byType(MakotoStatusDot))
+          .widgetList<ShioriStatusDot>(find.byType(ShioriStatusDot))
           .map((dot) => dot.color)
           .toList();
       expect(dots, [
@@ -29,7 +29,7 @@ void main() {
       ]);
       expect(
         tester
-            .widget<MakotoStatusDot>(
+            .widget<ShioriStatusDot>(
               find.byKey(const ValueKey('translate-current-stage')),
             )
             .color,
@@ -47,8 +47,8 @@ void main() {
     }
     translateQueueStatusGlitch.value = const [];
     await tester.pump();
-    expect(find.byType(MakotoStatusDot), findsOneWidget);
-    expect(find.byType(MakotoStatusDots), findsNothing);
+    expect(find.byType(ShioriStatusDot), findsOneWidget);
+    expect(find.byType(ShioriStatusDots), findsNothing);
   });
 
   test('stage names map to recognizing except translate', () {

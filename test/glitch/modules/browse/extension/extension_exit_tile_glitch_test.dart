@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/browse/extension/extension_exit_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/browse/extension/extension_reading_tile_glitch.dart';
 import 'package:mangayomi/glitch/services/extension_reading_glitch.dart';

@@ -6,6 +6,7 @@ import 'package:mangayomi/modules/novel/tts/novel_tts_service.dart';
 import 'package:mangayomi/glitch/modules/novel/utils/novel_menu_system_ui_glitch.dart';
 import 'package:mangayomi/glitch/modules/novel/utils/novel_pagination_controller_glitch.dart';
 import 'package:mangayomi/modules/novel/utils/novel_paginator.dart';
+import 'package:mangayomi/glitch/modules/novel/widgets/novel_reader_surface_glitch.dart';
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_retained_html_glitch.dart';
 
 void main() {
@@ -63,11 +64,15 @@ void main() {
           expect(tester.widgetList(find.byType(Html)), orderedEquals(widgets));
         }
         expect(
-          calls.where(
-            (c) => c.method.startsWith('SystemChrome.setEnabledSystemUI'),
-          ),
-          isEmpty,
+          calls
+              .map((c) => c.method)
+              .where((m) => m.startsWith('SystemChrome.setEnabledSystemUI')),
+          List.filled(3, [
+            'SystemChrome.setEnabledSystemUIOverlays',
+            'SystemChrome.setEnabledSystemUIMode',
+          ]).expand((m) => m),
         );
+        expect(state.insets, 0);
         state.change(() => state.fontSize = 22);
         await tester.pump();
         await _finish(tester, state);
@@ -78,7 +83,9 @@ void main() {
     }
   }
 
-  testWidgets('continuous menus retain OS bar behavior', (tester) async {
+  testWidgets('menus switch the system bars only in full screen', (
+    tester,
+  ) async {
     final methods = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -93,16 +100,12 @@ void main() {
         null,
       ),
     );
-    updateNovelMenuSystemUiGlitch(
-      fullScreenReader: true,
-      continuous: true,
-      menuVisible: true,
-    );
-    updateNovelMenuSystemUiGlitch(
-      fullScreenReader: true,
-      continuous: true,
-      menuVisible: false,
-    );
+    updateNovelMenuSystemUiGlitch(fullScreenReader: false, menuVisible: true);
+    updateNovelMenuSystemUiGlitch(fullScreenReader: false, menuVisible: false);
+    await tester.pump();
+    expect(methods, isEmpty);
+    updateNovelMenuSystemUiGlitch(fullScreenReader: true, menuVisible: true);
+    updateNovelMenuSystemUiGlitch(fullScreenReader: true, menuVisible: false);
     await tester.pump();
     expect(methods, [
       'SystemChrome.setEnabledSystemUIOverlays',
@@ -146,11 +149,7 @@ class _ReaderState extends State<_Reader> {
   void change(VoidCallback fn) => setState(fn);
   void toggleMenu() {
     setState(() => menu = !menu);
-    updateNovelMenuSystemUiGlitch(
-      fullScreenReader: true,
-      continuous: false,
-      menuVisible: menu,
-    );
+    updateNovelMenuSystemUiGlitch(fullScreenReader: true, menuVisible: menu);
   }
 
   Widget html(String source) => Html(
@@ -176,7 +175,7 @@ class _ReaderState extends State<_Reader> {
       child: SizedBox(
         width: 400,
         height: 360,
-        child: SafeArea(
+        child: NovelReaderSafeAreaGlitch(
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = widget.doublePage

@@ -1,4 +1,4 @@
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/download/providers/downloads_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/archive_upscale_glitch.dart';

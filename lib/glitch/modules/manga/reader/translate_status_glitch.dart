@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum TranslateStageGlitch {
@@ -60,14 +60,14 @@ class TranslateStatusGlitch extends StatelessWidget {
         label: ko
             ? '번역 ${translateStageLabelGlitch(current, ko)}, 미리 처리 ${stages.length}개 중 ${stages.where((s) => s == TranslateStageGlitch.ready).length}개 완료'
             : 'Translation ${translateStageLabelGlitch(current, ko)}, ${stages.where((s) => s == TranslateStageGlitch.ready).length} of ${stages.length} ahead done',
-        child: MakotoStatusPill(
+        child: ShioriStatusPill(
           children: [
-            MakotoStatusDot(
+            ShioriStatusDot(
               translateStageColorGlitch(current),
               key: const ValueKey('translate-current-stage'),
             ),
             if (stages.isNotEmpty)
-              MakotoStatusDots([
+              ShioriStatusDots([
                 for (final stage in stages) translateStageColorGlitch(stage),
               ]),
           ],

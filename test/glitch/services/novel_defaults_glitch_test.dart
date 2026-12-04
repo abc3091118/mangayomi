@@ -47,6 +47,19 @@ void main() {
       isTrue,
     );
     expect(NovelDefaultsConfigGlitch.defaults.skipChapterPage, isFalse);
+    expect(NovelDefaultsConfigGlitch.defaults.paragraphSpacing, 8);
+    expect(
+      NovelDefaultsConfigGlitch.fromJson({'paragraph_spacing': 20})
+          .paragraphSpacing,
+      20,
+    );
+    for (final bad in [-1, 41, 8.5, '8']) {
+      expect(
+        NovelDefaultsConfigGlitch.fromJson({'paragraph_spacing': bad})
+            .paragraphSpacing,
+        8,
+      );
+    }
     expect(
       NovelDefaultsConfigGlitch.fromJson({'ltr_by_default': 'yes'})
           .ltrByDefault,

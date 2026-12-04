@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/page_translate_overlay_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
@@ -88,9 +89,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Text recognition'), findsNothing);
     expect(
-      tester.getTopLeft(find.text('Glitch Assistant')).dy,
+      find.text('Text recognition'),
+      deviceOcrPlatformGlitch ? findsOneWidget : findsNothing,
+    );
+    expect(find.text('Translator'), findsOneWidget);
+    expect(find.text('Glitch Assistant'), findsNWidgets(2));
+    expect(
+      tester.getTopLeft(find.text('Glitch Assistant').first).dy,
       greaterThan(tester.getTopLeft(find.text('Overlay translation')).dy),
     );
     await tester.tap(find.text('Source language'));
@@ -117,11 +123,17 @@ void main() {
       container.read(pageTranslateProviderGlitch).requireValue.ocr,
       'assistant:nova',
     );
-    await tester.tap(find.text('Glitch Assistant'));
+    await tester.tap(find.text('Translator'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Default').hitTestable());
     await tester.pumpAndSettle();
     expect(
       container.read(pageTranslateProviderGlitch).requireValue.useAssistant,
       isFalse,
+    );
+    expect(
+      container.read(pageTranslateProviderGlitch).requireValue.ocr,
+      'assistant:nova',
     );
     await tester.pumpWidget(const SizedBox());
   });

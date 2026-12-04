@@ -1,4 +1,4 @@
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/providers/prefetch_amount_glitch.dart';
 export 'package:mangayomi/glitch/providers/prefetch_amount_glitch.dart';
 
@@ -27,7 +27,7 @@ class PrefetchAmountTileGlitch extends ConsumerWidget {
       onTap: !setting.hasValue
           ? null
           : () async {
-              final value = await showMakotoChoice<int>(
+              final value = await showShioriChoice<int>(
                 context,
                 title: title,
                 selected: setting.asData?.value ?? fallback,

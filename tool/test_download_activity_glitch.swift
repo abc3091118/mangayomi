@@ -54,6 +54,11 @@ struct DownloadActivityChecksGlitch {
       error: NSError(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost)))
     precondition(!BackgroundDownloadRetryGlitch.shouldRetry(attempts: 0,
       error: NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)))
+    precondition(BackgroundDownloadRetryGlitch.delay(attempts: 0, retryAfter: nil) == 2)
+    precondition(BackgroundDownloadRetryGlitch.delay(attempts: 1, retryAfter: " 1 ") == 4)
+    precondition(BackgroundDownloadRetryGlitch.delay(attempts: 0, retryAfter: "30") == 30)
+    precondition(BackgroundDownloadRetryGlitch.delay(attempts: 0, retryAfter: "900") == 60)
+    precondition(BackgroundDownloadRetryGlitch.delay(attempts: 0, retryAfter: "Thu, 01 Jan 2026 00:00:00 GMT") == 2)
     let preparing = State.includingPreparation(nil, count: 3, requiresForeground: false)!
     precondition(preparing.phase == .transferring && preparing.preparing == 3 && preparing.fraction == 0)
     let readyState = State.summarize([.init(title: "one", completed: 1, total: 1, failed: false)])!

@@ -37,18 +37,24 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
               .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
           ref.read(libraryUpdateConfigGlitchProvider.notifier).ready,
           ref.read(readerKeysConfigGlitchProvider.notifier).ready,
-          ref.read(pageTranslateProviderGlitch.future),
-          ref.read(liveSyncSettingsProviderGlitch.future),
-          ref.read(liveSyncIntervalProviderGlitch.future),
+          for (final required in [
+            ref.read(pageTranslateProviderGlitch.future),
+            ref.read(liveSyncSettingsProviderGlitch.future),
+            ref.read(liveSyncIntervalProviderGlitch.future),
+          ])
+            required.then<void>((_) {}, onError: (Object _) {}),
         ]).then((_) {
           _settingsLoaded = true;
+          if (ref.mounted && _settingsFailed) {
+            _status(error: 'settings_unavailable');
+          }
         });
-    unawaited(
-      _settingsReady.catchError((Object _) {
-        _status(error: 'settings_unavailable');
-      }),
-    );
   }
+
+  bool get _settingsFailed =>
+      ref.read(pageTranslateProviderGlitch).hasError ||
+      ref.read(liveSyncSettingsProviderGlitch).hasError ||
+      ref.read(liveSyncIntervalProviderGlitch).hasError;
 
   LiveSyncSettingsGlitch _settingsValue() {
     final selected =
@@ -86,6 +92,16 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
       'client.hide_chapter_number_notice': ref
           .read(hideChapterNumberNoticeProviderGlitch)
           .value,
+      'client.novel_paragraph_spacing': ref
+          .read(novelDefaultsGlitchProvider)
+          .paragraphSpacing,
+      if (ref.read(pageTranslateProviderGlitch).hasValue)
+        'client.page_translate_translator': ref
+            .read(pageTranslateProviderGlitch)
+            .requireValue
+            .translator,
+      if (ref.read(aiApiProviderGlitch).hasValue)
+        'client.ai_api': ref.read(aiApiProviderGlitch).requireValue.toJson(),
       if (account.supportsDetailVisibility)
         'hide_recommendations_and_related': ref
             .read(hideDetailDiscoveryGlitchProvider)
@@ -366,6 +382,14 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
             .read(browseLayoutProviderGlitch.notifier)
             .setSwapPopularLatest(swap as bool);
       }
+      final paragraphSpacing = value('client.novel_paragraph_spacing');
+      if (paragraphSpacing != null &&
+          ref.read(novelDefaultsGlitchProvider).paragraphSpacing !=
+              paragraphSpacing) {
+        await ref
+            .read(novelDefaultsGlitchProvider.notifier)
+            .setParagraphSpacing(paragraphSpacing as int);
+      }
       final hideNotice = value('client.hide_chapter_number_notice');
       if (hideNotice != null &&
           ref.read(hideChapterNumberNoticeProviderGlitch).value != hideNotice) {
@@ -393,13 +417,30 @@ extension _LiveSyncSettingsRuntimeGlitch on LiveSyncRuntimeGlitch {
         }
       }
       final pageTranslate = value('page_translate');
-      if (pageTranslate != null) {
-        final incoming = PageTranslateSettingGlitch.fromJson(
-          liveSyncMapGlitch(pageTranslate),
-        );
-        if (jsonEncode(incoming.toJson()) !=
-            jsonEncode(ref.read(pageTranslateProviderGlitch).value?.toJson())) {
+      final translator = value('client.page_translate_translator');
+      if (pageTranslate != null || translator != null) {
+        final local =
+            ref.read(pageTranslateProviderGlitch).value ??
+            const PageTranslateSettingGlitch();
+        var incoming = pageTranslate == null
+            ? local
+            : PageTranslateSettingGlitch.fromJson(
+                liveSyncMapGlitch(pageTranslate),
+              ).mergeLocalGlitch(local);
+        if (translator != null) {
+          incoming = incoming.copyWith(translator: translator as String);
+        }
+        if (jsonEncode(incoming.toFileJson()) !=
+            jsonEncode(local.toFileJson())) {
           await ref.read(pageTranslateProviderGlitch.notifier).set(incoming);
+        }
+      }
+      final aiApi = value('client.ai_api');
+      if (aiApi != null) {
+        final incoming = AiApiSettingGlitch.fromJson(liveSyncMapGlitch(aiApi));
+        if (jsonEncode(incoming.toJson()) !=
+            jsonEncode(ref.read(aiApiProviderGlitch).value?.toJson())) {
+          await ref.read(aiApiProviderGlitch.notifier).set(incoming);
         }
       }
       final readerKeys = value('reader_keys');

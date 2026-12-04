@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -183,7 +183,7 @@ class RemoteUpscaleModelTilesGlitch extends ConsumerWidget {
           onTap: !ready
               ? null
               : () async {
-                  final mode = await showMakotoChoice<int>(
+                  final mode = await showShioriChoice<int>(
                     context,
                     title: ko ? '업스케일 모델' : 'Upscale model',
                     selected: config.mode,
@@ -209,7 +209,7 @@ class RemoteUpscaleModelTilesGlitch extends ConsumerWidget {
               : () async {
                   final options = await remoteUpscaleFormatsForDeviceGlitch();
                   if (!context.mounted) return;
-                  final format = await showMakotoChoice<String>(
+                  final format = await showShioriChoice<String>(
                     context,
                     title: ko ? '결과 형식' : 'Result format',
                     selected: config.format,

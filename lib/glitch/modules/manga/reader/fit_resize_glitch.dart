@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/providers/fit_resize_glitch.dart';
 export 'package:mangayomi/glitch/providers/fit_resize_glitch.dart';
 

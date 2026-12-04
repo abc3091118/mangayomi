@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -281,7 +281,7 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
         models = result['models'] as List;
       }
       if (!mounted) return;
-      final selected = await showMakotoChoice<String>(
+      final selected = await showShioriChoice<String>(
         context,
         title: title,
         selected: '${(_state?['settings'] as Map?)?[field] ?? ''}',
@@ -352,6 +352,16 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
       return null;
     }
     return label('IP 주소 또는 IP:포트를 입력하세요.', 'Enter an IP address or IP:port.');
+  }
+
+  String? _urlCheck(String value) {
+    final url = Uri.tryParse(value);
+    if (url != null &&
+        url.hasAuthority &&
+        (url.isScheme('https') || url.isScheme('http'))) {
+      return null;
+    }
+    return label('https:// 주소를 입력하세요.', 'Enter an https:// address.');
   }
 
   String? _subnetCheck(String value) {
@@ -522,17 +532,18 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
                       }
                     },
                   ),
-              ],
-            ),
-            ShioriSettingsGroup(
-              title: label('연결', 'Connection'),
-              children: [
                 field('Listen', '수신 주소', 'Listen address'),
                 field('Token', '서버 토큰', 'Server token', secret: true),
+                if (settings.containsKey('TrayMode'))
+                  toggle(
+                    'TrayMode',
+                    '트레이 모드 (닫으면 트레이로)',
+                    'Tray mode (close to tray)',
+                  ),
               ],
             ),
             ShioriSettingsGroup(
-              title: label('처리량', 'Throughput'),
+              title: label('업스케일', 'Upscale'),
               children: [
                 field(
                   'Concurrency',
@@ -549,6 +560,11 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
                   number: true,
                   minimum: 0,
                 ),
+              ],
+            ),
+            ShioriSettingsGroup(
+              title: label('글자 인식', 'OCR'),
+              children: [
                 field(
                   'OCRConcurrency',
                   '글자 인식 동시 처리 수',
@@ -557,10 +573,11 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
                   minimum: 1,
                   maximum: 100,
                 ),
+                toggle('OCRWarm', '글자 인식 미리 적재', 'Preload OCR'),
               ],
             ),
             ShioriSettingsGroup(
-              title: label('모델', 'Models'),
+              title: label('번역', 'Translation'),
               children: [
                 if (settings.containsKey('TranslateModel'))
                   field(
@@ -599,14 +616,6 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
                     minimum: 1024,
                     maximum: 262144,
                   ),
-              ],
-            ),
-            ShioriSettingsGroup(
-              title: label('동작', 'Behavior'),
-              children: [
-                toggle('Log', '요청 로그', 'Request logs'),
-                toggle('Trace', '명령 추적', 'Command tracing'),
-                toggle('OCRWarm', '글자 인식 미리 적재', 'Preload OCR'),
                 if (settings.containsKey('TranslateModel'))
                   toggle(
                     'TranslateWarm',
@@ -621,19 +630,112 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
                     '로컬 모델 OpenAI 호환 API',
                     'Local model OpenAI-compatible API',
                   ),
-                if (settings.containsKey('TrayMode'))
-                  toggle(
-                    'TrayMode',
-                    '트레이 모드 (닫으면 트레이로)',
-                    'Tray mode (close to tray)',
-                  ),
+                field(
+                  'OpenaiApiKey',
+                  'OpenAI API 키',
+                  'OpenAI API key',
+                  secret: true,
+                ),
+                field(
+                  'OpenaiModel',
+                  'OpenAI 번역 모델',
+                  'OpenAI translation model',
+                  model: true,
+                  provider: 'openai',
+                ),
+                field(
+                  'ClaudeApiKey',
+                  'Claude API 키',
+                  'Claude API key',
+                  secret: true,
+                ),
+                field(
+                  'ClaudeModel',
+                  'Claude 번역 모델',
+                  'Claude translation model',
+                  model: true,
+                  provider: 'claude',
+                ),
               ],
             ),
-            if (settings.containsKey('Wireguard')) ...[
+            if (settings.containsKey('DownloadMaxBytes'))
+              ShioriSettingsGroup(
+                title: label('다운로드 위임', 'Delegated downloads'),
+                children: [
+                  field(
+                    'DownloadMaxBytes',
+                    '결과 보관 한도(GiB)',
+                    'Result storage limit (GiB)',
+                    number: true,
+                    minimum: 1,
+                    unit: 1 << 30,
+                  ),
+                ],
+              ),
+            if (settings.containsKey('Cast'))
+              ShioriSettingsGroup(
+                title: label('캐스트 중계', 'Cast relay'),
+                children: [
+                  toggle('Cast', '캐스트 중계', 'Cast relay'),
+                  field(
+                    'CastListen',
+                    '중계 수신 주소',
+                    'Relay listen address',
+                    empty: ':8788',
+                  ),
+                  field(
+                    'CastPublicUrl',
+                    'TV가 접근하는 주소',
+                    'Address the TV reaches',
+                    empty: '${_state?['castDefaultPublicUrl'] ?? ''}',
+                  ),
+                  ShioriSettingRow(
+                    key: const ValueKey('assistant-cast-status'),
+                    title: label('상태', 'Status'),
+                    subtitle: cast == null
+                        ? label('꺼짐', 'Off')
+                        : '${cast['public_url'] ?? ''}'.isEmpty
+                        ? label(
+                            '실행 중 · ${cast['listen']} · TV가 접근하는 주소 없음',
+                            'Running · ${cast['listen']} · no address the TV reaches',
+                          )
+                        : label(
+                            '실행 중 · ${cast['listen']} · ${cast['public_url']}',
+                            'Running · ${cast['listen']} · ${cast['public_url']}',
+                          ),
+                  ),
+                ],
+              ),
+            if (settings.containsKey('SniFragment'))
+              ShioriSettingsGroup(
+                title: label('네트워크', 'Network'),
+                children: [
+                  toggle('SniFragment', 'SNI 파편화', 'SNI fragmentation'),
+                  field(
+                    'SniFragments',
+                    '조각 수',
+                    'Fragments',
+                    number: true,
+                    minimum: 2,
+                    maximum: 8,
+                  ),
+                  field(
+                    'SniDelayMs',
+                    '조각 사이 지연(ms)',
+                    'Fragment delay (ms)',
+                    number: true,
+                    minimum: 0,
+                    maximum: 50,
+                  ),
+                  toggle('Doh', 'DNS over HTTPS', 'DNS over HTTPS'),
+                  field('DohUrl', 'DoH 주소', 'DoH address', check: _urlCheck),
+                ],
+              ),
+            if (settings.containsKey('Wireguard'))
               ShioriSettingsGroup(
                 title: label('WireGuard 출구 노드', 'WireGuard exit node'),
                 children: [
-                  toggle('Wireguard', '출구 노드', 'Exit node'),
+                  toggle('Wireguard', 'WireGuard 출구 노드', 'WireGuard exit node'),
                   field(
                     'WireguardPort',
                     'UDP 포트',
@@ -660,11 +762,6 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
                     '사설 대역 접속 허용',
                     'Allow private destinations',
                   ),
-                ],
-              ),
-              ShioriSettingsGroup(
-                title: label('WireGuard 상태', 'WireGuard status'),
-                children: [
                   ShioriSettingRow(
                     key: const ValueKey('assistant-wireguard-status'),
                     title: label('상태', 'Status'),
@@ -703,88 +800,15 @@ class _State extends ConsumerState<AssistantAdminScreenGlitch> {
                     ),
                 ],
               ),
-            ],
-            if (settings.containsKey('Cast'))
-              ShioriSettingsGroup(
-                title: label('캐스트 중계', 'Cast relay'),
-                children: [
-                  toggle('Cast', '캐스트 중계', 'Cast relay'),
-                  field(
-                    'CastListen',
-                    '중계 수신 주소',
-                    'Relay listen address',
-                    empty: ':8788',
-                  ),
-                  field(
-                    'CastPublicUrl',
-                    'TV가 접근하는 주소',
-                    'Address the TV reaches',
-                    empty: '${_state?['castDefaultPublicUrl'] ?? ''}',
-                  ),
-                  ShioriSettingRow(
-                    key: const ValueKey('assistant-cast-status'),
-                    title: label('상태', 'Status'),
-                    subtitle: cast == null
-                        ? label('꺼짐', 'Off')
-                        : '${cast['public_url'] ?? ''}'.isEmpty
-                        ? label(
-                            '실행 중 · ${cast['listen']} · TV가 접근하는 주소 없음',
-                            'Running · ${cast['listen']} · no address the TV reaches',
-                          )
-                        : label(
-                            '실행 중 · ${cast['listen']} · ${cast['public_url']}',
-                            'Running · ${cast['listen']} · ${cast['public_url']}',
-                          ),
-                  ),
-                ],
-              ),
-            if (settings.containsKey('DownloadMaxBytes'))
-              ShioriSettingsGroup(
-                title: label('다운로드 위임', 'Delegated downloads'),
-                children: [
-                  field(
-                    'DownloadMaxBytes',
-                    '결과 보관 한도(GiB)',
-                    'Result storage limit (GiB)',
-                    number: true,
-                    minimum: 1,
-                    unit: 1 << 30,
-                  ),
-                ],
-              ),
             ShioriSettingsGroup(
-              title: label('외부 AI', 'External AI'),
+              title: label('로그', 'Logs'),
               children: [
-                field(
-                  'OpenaiApiKey',
-                  'OpenAI API 키',
-                  'OpenAI API key',
-                  secret: true,
-                ),
-                field(
-                  'OpenaiModel',
-                  'OpenAI 모델',
-                  'OpenAI model',
-                  model: true,
-                  provider: 'openai',
-                ),
-                field(
-                  'ClaudeApiKey',
-                  'Claude API 키',
-                  'Claude API key',
-                  secret: true,
-                ),
-                field(
-                  'ClaudeModel',
-                  'Claude 모델',
-                  'Claude model',
-                  model: true,
-                  provider: 'claude',
-                ),
+                toggle('Log', '요청 로그', 'Request logs'),
+                toggle('Trace', '명령 추적', 'Command tracing'),
               ],
             ),
             ShioriSettingsGroup(
-              title: label('도구', 'Tools'),
+              title: label('모델', 'Models'),
               children: [
                 for (final tool in _state!['tools'] as List)
                   ShioriSettingRow(

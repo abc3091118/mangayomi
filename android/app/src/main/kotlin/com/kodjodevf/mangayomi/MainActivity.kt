@@ -31,6 +31,7 @@ class MainActivity: FlutterFragmentActivity() {
         BackgroundDownloadsGlitch.attach(this, flutterEngine) // GLITCH
         VolumeKeysGlitch.attach(flutterEngine.dartExecutor.binaryMessenger) // GLITCH
         PageTranslateGlitch.attach(this, flutterEngine) // GLITCH
+        PageOcrGlitch.attach(this, flutterEngine) // GLITCH
         NpuUpscaleGlitch.attach(this, flutterEngine) // GLITCH
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

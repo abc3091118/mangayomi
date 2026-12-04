@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice, showMakotoMultiChoice; // GLITCH
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -332,7 +331,7 @@ Future<bool?> _confirmPlainRestore(BuildContext context) {
 /// Keep what is in the library and add the backup's, or replace it.
 Future<bool?> _chooseImportMode(BuildContext context) {
   final l10n = context.l10n;
-  return showMakotoChoice<bool>( // GLITCH
+  return showShioriChoice<bool>(
     context,
     title: l10n.import_mode_title,
     message: l10n.import_mode_message,
@@ -359,7 +358,7 @@ Future<Map<String, bool>?> _resolveCategoryConflicts(
   List<String> conflicts,
 ) async {
   final l10n = context.l10n;
-  final kept = await showMakotoMultiChoice<String>( // GLITCH
+  final kept = await showShioriMultiChoice<String>(
     context,
     title: l10n.category_conflict_title,
     message: l10n.category_conflict_message,

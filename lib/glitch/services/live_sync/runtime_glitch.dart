@@ -4,9 +4,11 @@ import 'package:mangayomi/glitch/services/live_sync/request_retry_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/glitch/providers/chapter_number_notice_glitch.dart';
+import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart';
 import 'package:collection/collection.dart';
 import 'package:mangayomi/glitch/providers/browse_layout_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/title_settings_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/eval/lib.dart'
     show invalidateExtensionPreferencesGlitch;
@@ -1541,6 +1543,9 @@ class LiveSyncRuntimeGlitch extends Notifier<LiveSyncStatusGlitch>
         throw const LiveSyncErrorGlitch('incompatible_server');
       }
       await _settingsReady;
+      if (_settingsFailed) {
+        throw const LiveSyncErrorGlitch('settings_unavailable');
+      }
       await account.selectLive(true);
       if (!ref.read(liveSyncAccountProviderGlitch).liveSelected) {
         throw const LiveSyncErrorGlitch('sync_running');

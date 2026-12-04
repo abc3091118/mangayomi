@@ -28,6 +28,7 @@ extension _NovelScrollViewGlitch on _NovelWebViewState {
       int padding,
       TextAlign textAlign,
       bool removeExtraSpacing,
+      int paragraphSpacing,
       Color textColor,
       Color backgroundColor,
     })

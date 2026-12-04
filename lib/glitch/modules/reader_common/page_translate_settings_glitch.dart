@@ -2,14 +2,16 @@ import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/glitch/modules/reader_common/novel_translation_cache_tile_glitch.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
+import 'package:go_router/go_router.dart';
 
 Future<void> showNovelTranslationSettingsGlitch(
   BuildContext context,
   int? mangaId,
-) => showMakotoSheet<void>(
+) => showShioriSheet<void>(
   context,
   title: context.koGlitch ? '번역 설정' : 'Translation settings',
   builder: (_) => PageTranslateTilesGlitch(mangaId: mangaId, novel: true),
@@ -75,16 +77,45 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
               : (enabled) => save(
                   value.copyWith(
                     enabled: enabled,
-                    ocr: novel
-                        ? PageTranslateSettingGlitch.assistant('nova')
-                        : value.ocr,
+                    translator:
+                        novel &&
+                            value.translator ==
+                                PageTranslateSettingGlitch.translatorPlatform
+                        ? PageTranslateSettingGlitch.translatorAssistant
+                        : value.translator,
                   ),
                 ),
         ),
-        if (!novel)
+        if (!novel && deviceOcrPlatformGlitch)
+          _choiceTile(
+            context,
+            title: ko ? '글자 인식' : 'Text recognition',
+            icon: Symbols.document_scanner_rounded,
+            current: value.ocr,
+            enabled: setting.hasValue,
+            options: [
+              ShioriChoice(
+                PageTranslateSettingGlitch.ocrPlatform,
+                ko ? '기본' : 'Default',
+              ),
+              ShioriChoice(
+                PageTranslateSettingGlitch.assistant('nova'),
+                ko ? '글리치 어시스턴트' : 'Glitch Assistant',
+              ),
+              ShioriChoice(
+                PageTranslateSettingGlitch.ocrDevice,
+                ko ? '기기 (Nova)' : 'On device (Nova)',
+                subtitle: ko
+                    ? '모델 설정에서 OCR 모델을 내려받습니다.'
+                    : 'Download the OCR model in Model settings.',
+              ),
+            ],
+            onPicked: (ocr) => save(value.copyWith(ocr: ocr)),
+          ),
+        if (!novel && !deviceOcrPlatformGlitch)
           ShioriSwitchRow(
             title: ko ? '글리치 어시스턴트' : 'Glitch Assistant',
-            value: value.useAssistant,
+            value: PageTranslateSettingGlitch.isAssistant(value.ocr),
             onChanged: !setting.hasValue
                 ? null
                 : (enabled) => save(
@@ -95,6 +126,33 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
                     ),
                   ),
           ),
+        _choiceTile(
+          context,
+          title: ko ? '번역 수단' : 'Translator',
+          icon: Symbols.smart_toy_rounded,
+          current: value.translator,
+          enabled: setting.hasValue,
+          options: [
+            if (!novel)
+              ShioriChoice(
+                PageTranslateSettingGlitch.translatorPlatform,
+                ko ? '기본' : 'Default',
+              ),
+            ShioriChoice(
+              PageTranslateSettingGlitch.translatorAssistant,
+              ko ? '글리치 어시스턴트' : 'Glitch Assistant',
+            ),
+            const ShioriChoice('openai', 'OpenAI'),
+            const ShioriChoice('claude', 'Claude'),
+          ],
+          onPicked: (translator) =>
+              save(value.copyWith(translator: translator)),
+        ),
+        ShioriSettingRow(
+          title: 'AI API',
+          icon: Symbols.key_rounded,
+          onTap: () => context.push('/glitchAiApi'),
+        ),
         _languageTile(
           context,
           title: ko ? '원문 언어' : 'Source language',
@@ -108,6 +166,7 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
               source: code,
               target: value.target,
               ocr: value.ocr,
+              translator: value.translator,
             ),
           ),
         ),
@@ -124,6 +183,7 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
               source: value.source,
               target: code,
               ocr: value.ocr,
+              translator: value.translator,
             ),
           ),
         ),
@@ -132,6 +192,37 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
       ],
     );
   }
+
+  Widget _choiceTile(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required String current,
+    required bool enabled,
+    required List<ShioriChoice<String>> options,
+    required Future<void> Function(String value) onPicked,
+  }) => ShioriSettingRow(
+    title: title,
+    icon: icon,
+    enabled: enabled,
+    trailing: Text(
+      options
+          .firstWhere((o) => o.value == current, orElse: () => options.first)
+          .label,
+    ),
+    onTap: !enabled
+        ? null
+        : () async {
+            final picked = await showShioriChoice<String>(
+              context,
+              title: title,
+              selected: current,
+              options: options,
+            );
+            if (picked == null || !context.mounted) return;
+            await onPicked(picked);
+          },
+  );
 
   Widget _languageTile(
     BuildContext context, {
@@ -151,7 +242,7 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
       onTap: !enabled
           ? null
           : () async {
-              final picked = await showMakotoChoice<String>(
+              final picked = await showShioriChoice<String>(
                 context,
                 title: title,
                 selected: current ?? '',

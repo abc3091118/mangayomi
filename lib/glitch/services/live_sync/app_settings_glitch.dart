@@ -1,5 +1,6 @@
 import 'package:mangayomi/glitch/providers/browse_layout_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/title_settings_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/extension_preferences_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/extended_app_settings_glitch.dart';
@@ -61,6 +62,8 @@ String liveSyncSettingGroupGlitch(String key) => switch (key) {
   _ when key.startsWith('general.') => 'general_settings',
   _ when key.startsWith('browse.') => 'browse_settings',
   'client.browse_swap_popular_latest' => 'browse_settings',
+  'client.novel_paragraph_spacing' => 'novel_reader_settings',
+  'client.page_translate_translator' || 'client.ai_api' => 'page_translate',
   _ when key.startsWith('library.') => 'library_settings',
   _ when key.startsWith('download.') => 'download_settings',
   'client.video_enhance' => 'video_enhance',
@@ -166,6 +169,12 @@ bool validLiveSyncSettingGlitch(String key, dynamic value) {
             'illustrationjanai',
             'janaiSpan',
           }.contains(value);
+    case 'client.novel_paragraph_spacing':
+      return value is int && value >= 0 && value <= 40;
+    case 'client.page_translate_translator':
+      return PageTranslateSettingGlitch.translators.contains(value);
+    case 'client.ai_api':
+      return validAiApiSettingGlitch(value);
     case 'client.hide_chapter_number_notice':
     case 'client.browse_swap_popular_latest':
     case 'hide_recommendations_and_related':

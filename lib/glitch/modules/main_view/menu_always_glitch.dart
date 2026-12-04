@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/main_view/duo_system_bar_glitch.dart';
 import 'package:mangayomi/glitch/providers/chrome_options_glitch.dart';
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';

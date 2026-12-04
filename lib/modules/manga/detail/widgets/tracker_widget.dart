@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/modules/widgets/tracker_logo.dart';
@@ -307,7 +306,7 @@ class _TrackerWidgetState extends ConsumerState<TrackerWidget> {
   }
 
   Future<void> _pickStatus() async {
-    final picked = await showMakotoChoice<TrackStatus>( // GLITCH
+    final picked = await showShioriChoice<TrackStatus>(
       context,
       title: context.l10n.status,
       selected: toTrackStatus(_track.status, widget.itemType, widget.syncId),
@@ -322,7 +321,7 @@ class _TrackerWidgetState extends ConsumerState<TrackerWidget> {
   Future<void> _pickScore() async {
     final notifier = _notifier();
     final step = notifier.getScoreStep();
-    final picked = await showMakotoChoice<int>( // GLITCH
+    final picked = await showShioriChoice<int>(
       context,
       title: context.l10n.score,
       selected: _track.score,

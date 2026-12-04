@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/glitch/modules/more/settings/model_settings_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/model_store_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 class _Stored extends MangaUpscaleSettingGlitch {
   @override
@@ -43,7 +43,7 @@ void main() {
     ) async {
       await tester.binding.setSurfaceSize(const Size(320, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final theme = buildMakotoTheme(
+      final theme = buildShioriTheme(
         brightness: brightness,
         colors: brightness == Brightness.dark
             ? FlexColor.schemesList[2].dark

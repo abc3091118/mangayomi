@@ -47,7 +47,7 @@ class _LiveSyncDevicesScreenGlitchState
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: context.makoto.contentWidth),
+          constraints: BoxConstraints(maxWidth: ShioriLayout.contentWidth),
           child: ListView(
             padding: EdgeInsets.fromLTRB(
               16,

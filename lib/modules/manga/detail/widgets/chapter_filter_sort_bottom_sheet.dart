@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoMultiChoice; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -86,7 +85,7 @@ void showChapterFilterSortBottomSheet({
                       : '${scanlators.$1.length - scanlators.$2.length} / ${scanlators.$1.length}',
                   onTap: () async {
                     // Ticked is shown; what is stored is what is left out.
-                    final shown = await showMakotoMultiChoice<String>( // GLITCH
+                    final shown = await showShioriMultiChoice<String>(
                       context,
                       title: l10n.filter_scanlator_groups,
                       confirmLabel: l10n.filter,

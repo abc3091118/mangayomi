@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoMultiChoice; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/category.dart';
@@ -111,7 +110,7 @@ class _CategoriesRow extends StatelessWidget {
       title: title,
       subtitle: names.isEmpty ? emptyLabel : names.join(', '),
       onTap: () async {
-        final picked = await showMakotoMultiChoice<int>( // GLITCH
+        final picked = await showShioriMultiChoice<int>(
           context,
           title: title,
           selected: selected.toSet(),

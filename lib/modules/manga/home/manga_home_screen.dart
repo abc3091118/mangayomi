@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoSheet; // GLITCH
 import 'package:mangayomi/utils/error_toast.dart'; // GLITCH
 import 'package:mangayomi/services/isolate_service.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart'; // GLITCH
@@ -556,7 +555,7 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                           filters = filterListGlitch; // GLITCH
                         }
                         if (index == 2) {
-                          final result = await showMakotoSheet<String>( // GLITCH
+                          final result = await showShioriSheet<String>(
                             context,
                             title: l10n.filter,
                             builder: (context) => StatefulBuilder(

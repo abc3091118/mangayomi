@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -56,7 +56,7 @@ class DownloadUpscaleTileGlitch extends ConsumerWidget {
       onTap: !setting.hasValue
           ? null
           : () async {
-              final mode = await showMakotoChoice<MangaUpscaleModeGlitch>(
+              final mode = await showShioriChoice<MangaUpscaleModeGlitch>(
                 context,
                 title: title,
                 selected: setting.asData?.value,

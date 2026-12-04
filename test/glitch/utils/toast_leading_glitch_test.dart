@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/utils/toast_leading_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 

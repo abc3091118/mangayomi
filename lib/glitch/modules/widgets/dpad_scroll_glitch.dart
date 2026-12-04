@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 class DpadScrollGlitch extends StatelessWidget {
   const DpadScrollGlitch({super.key, required this.child});

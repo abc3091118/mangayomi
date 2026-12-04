@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,7 +34,7 @@ class RollbackLastChangeTile extends ConsumerWidget {
       onTap: () async {
         final snapshot = single
             ? snapshots.first
-            : await showMakotoChoice<LibrarySafetySnapshot>( // GLITCH
+            : await showShioriChoice<LibrarySafetySnapshot>(
                 context,
                 title: l10n.roll_back_last_change,
                 options: [

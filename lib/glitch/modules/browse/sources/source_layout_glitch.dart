@@ -8,7 +8,7 @@ import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/browse/sources/widgets/source_list_tile.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
 import 'package:mangayomi/utils/language.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 
 class BrowseRecentTileGlitch extends ConsumerWidget {

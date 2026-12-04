@@ -8,7 +8,7 @@ default:
 
 variables:
   GIT_DEPTH: "20"
-  FLUTTER_VERSION: "3.50.0"
+  FLUTTER_VERSION: "3.50.1"
   FLUTTER_HOME: "$CI_PROJECT_DIR/.flutter"
   PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
   CARGO_HOME: "$CI_PROJECT_DIR/.cargo"
@@ -18,13 +18,9 @@ variables:
 
 workflow:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
-      when: never
-
     - if: $CI_COMMIT_TAG
-    - if: $CI_COMMIT_BRANCH == "glitch"
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
+    - if: '$CI_COMMIT_BRANCH == "glitch" && $CI_COMMIT_TITLE =~ /^chore\(glitch\): release /'
 
 .setup_flutter:
   script:
@@ -76,7 +72,6 @@ test:
     - export LD_LIBRARY_PATH="$CI_PROJECT_DIR/build/test-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     - flutter test --no-pub --concurrency=4
     - cd packages/shiori && flutter pub get && flutter test --no-pub && cd ../..
-    - cd packages/makoto && flutter pub get && flutter test --no-pub && cd ../.. # GLITCH
     - python3 tool/test_source_archive_glitch.py
     - python3 tool/test_feather_source_glitch.py
     - python3 tool/test_build_dependency_glitch.py
@@ -167,6 +162,7 @@ pages:
     - apk add --no-cache jq python3 git > /dev/null
     - mkdir -p public
     - python3 tool/package_upscale_models_glitch.py public/models/1
+    - python3 tool/fetch_ocr_models_glitch.py public/models/1 # GLITCH
     - python3 tool/package_npu_glitch.py public/npu
     - cp -R web/cast_glitch public/cast
     - mkdir -p public/livesync-server && cp livesync-server/.env livesync-server/compose.yaml public/livesync-server/
@@ -307,6 +303,15 @@ pages:
   script:
     - export REF="${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}"
 
+.cargo-target-cache:
+  script:
+    - export CARGO_TARGET_DIR="$CI_BUILDS_DIR/mangayomi-glitch-cargo-target"
+    - mkdir -p "$CARGO_TARGET_DIR"
+    - |
+      SIZE=$(du -sm "$CARGO_TARGET_DIR" | cut -f1)
+      if [ -n "$CLEAN_CARGO_TARGET" ] || [ "$SIZE" -gt 20480 ]; then rm -rf "$CARGO_TARGET_DIR"; SIZE=0; fi
+      echo "cargo target cache $CARGO_TARGET_DIR: $SIZE MB"
+
 build-macos:
   extends: .release-rules
   stage: build
@@ -330,6 +335,7 @@ build-macos:
   script:
     - !reference [.release-ref, script]
     - !reference [.setup_mac, script]
+    - !reference [.cargo-target-cache, script]
     - lipo macos/Frameworks/libmtorrentserver.dylib -thin arm64 -output macos/Frameworks/libmtorrentserver.dylib
     - FLUTTER_XCODE_ARCHS=arm64 flutter build macos --release
     - ditto -c -k --keepParent "build/macos/Build/Products/Release/Mangayomi Glitch.app" "mangayomi-glitch-$REF-macos.zip"
@@ -372,6 +378,7 @@ build-ios:
     - !reference [.setup_jdk_mac, script]
     - DISPLAY_VERSION=$(sed -n 's/^version:[[:space:]]*\([0-9.]*\).*/\1/p' pubspec.yaml)
     - BUILD_NUMBER=$(sed -n 's/^version:[[:space:]]*[^+]*+\([0-9]*\).*/\1/p' pubspec.yaml)
+    - !reference [.cargo-target-cache, script]
     - rm -rf "$RUSTUP_HOME/downloads" && rustup target add aarch64-apple-ios
     - flutter build ios --release --no-codesign --build-name="$DISPLAY_VERSION" --build-number="$BUILD_NUMBER"
     - |
@@ -421,6 +428,7 @@ build-android-macos:
     - !reference [.setup_jdk_mac, script]
     - !reference [.setup_android_sdk_mac, script]
     - !reference [.android-signing, script]
+    - !reference [.cargo-target-cache, script]
     - rm -rf "$RUSTUP_HOME/downloads" && rustup target add aarch64-linux-android armv7-linux-androideabi
     - flutter build apk --flavor glitch --release --target-platform "$TARGET_PLATFORM" # GLITCH
     - !reference [.android-package, script]
@@ -483,6 +491,7 @@ build-android:
       if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
         curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
       fi
+    - !reference [.cargo-target-cache, script]
     - rm -rf "$RUSTUP_HOME/downloads" && rustup target add aarch64-linux-android armv7-linux-androideabi
     - !reference [.android-signing, script]
     - python3 tool/test_build_dependency_glitch.py
@@ -608,7 +617,11 @@ build-windows:
     - powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tool/test_desktop_update_glitch.ps1
     - python tool/test_build_dependency_glitch.py
     - python tool/download_build_dependency_glitch.py windows
-    - rustup run stable cargo build --locked --release --manifest-path rust/Cargo.toml --target x86_64-pc-windows-msvc --target-dir build/windows/x64/plugins/rust_lib_mangayomi/cargokit_build
+    - |
+      $env:CARGO_TARGET_DIR = "$env:CI_BUILDS_DIR\mangayomi-glitch-cargo-target"
+      $size = if (Test-Path $env:CARGO_TARGET_DIR) { [int]((Get-ChildItem $env:CARGO_TARGET_DIR -Recurse -File -Force | Measure-Object Length -Sum).Sum / 1MB) } else { 0 }
+      if ($env:CLEAN_CARGO_TARGET -or $size -gt 20480) { cmd /c rmdir /s /q "$env:CARGO_TARGET_DIR"; $size = 0 }
+      Write-Host "cargo target cache ${env:CARGO_TARGET_DIR}: $size MB"
     - |
       cmd /c "flutter build windows --release -v > windows-build-glitch.log 2>&1"
       $buildResult = $LASTEXITCODE

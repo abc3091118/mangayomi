@@ -135,6 +135,11 @@ Future<Map<String, dynamic>> readTitleSettingsGlitch(
       } on FormatException {
         continue;
       }
+      if (group == 'title_ocr' && value is Map) {
+        value = PageTranslateSettingGlitch.fromJson(
+          Map<String, dynamic>.from(value),
+        ).toJson();
+      }
       final key = titleSettingKeyGlitch(
         group,
         identity['source_key'],
@@ -188,6 +193,8 @@ Future<void> applyTitleSettingsGlitch(
                 ? null
                 : PageTranslateSettingGlitch.fromJson(
                     Map<String, dynamic>.from(value),
+                  ).mergeLocalGlitch(
+                    current ?? const PageTranslateSettingGlitch(),
                   ),
           );
     }

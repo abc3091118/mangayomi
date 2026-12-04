@@ -28,6 +28,7 @@ const glitchBackupFilesGlitch = [
   'glitch_remote_upscale.json',
   'glitch_cast_assistant',
   'glitch_page_translate',
+  'glitch_ai_api.json',
   'glitch_reader_keys.json',
   'glitch_novel_defaults.json',
   'glitch_extension_reading.json',

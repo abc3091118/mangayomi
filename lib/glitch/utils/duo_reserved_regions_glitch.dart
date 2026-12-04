@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 class DuoReservedRegionsGlitch {
   DuoReservedRegionsGlitch._();
@@ -44,7 +44,7 @@ class DuoReservedRegionsGlitch {
 Rect? duoStatusClusterGlitch(List<Rect> regions) {
   Rect? cluster;
   for (final r in regions) {
-    if (r.top < MakotoTokens.base.statusBand && r.bottom > 0) {
+    if (r.top < ShioriLayout.statusBand && r.bottom > 0) {
       cluster = cluster?.expandToInclude(r) ?? r;
     }
   }
@@ -72,5 +72,5 @@ double duoStatusRightGlitch(Size size) {
 double? duoBarHeightGlitch(Size size) {
   if (!duoExpandedPortraitGlitch(size)) return null;
   final status = duoStatusGlitch(size);
-  return status == null ? null : status.bottom + MakotoTokens.base.bandExtra;
+  return status == null ? null : status.bottom + ShioriLayout.bandExtra;
 }

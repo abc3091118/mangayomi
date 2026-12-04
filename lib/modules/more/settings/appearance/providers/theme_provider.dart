@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,7 @@ import 'flex_scheme_color_state_provider.dart';
 import 'pure_black_dark_mode_state_provider.dart';
 import 'tint_surfaces_state_provider.dart';
 
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 
 /// Material draws a focused InkWell's highlight from the ambient
@@ -58,7 +58,7 @@ final lightThemeProvider = Provider<ThemeData>((ref) {
   );
   final fontFamily = ref.watch(appFontFamilyProvider.select((t) => t.$2));
   return _tvFocus(
-    buildMakotoTheme( // GLITCH
+    buildShioriTheme(
       brightness: Brightness.light,
       colors: ThemeAA.schemes[schemeIndex].light,
       tintSurfaces: ref.watch(tintSurfacesStateProvider),
@@ -77,7 +77,7 @@ final darkThemeProvider = Provider<ThemeData>((ref) {
   );
   final fontFamily = ref.watch(appFontFamilyProvider.select((t) => t.$2));
   return _tvFocus(
-    buildMakotoTheme( // GLITCH
+    buildShioriTheme(
       brightness: Brightness.dark,
       colors: ThemeAA.schemes[schemeIndex].dark,
       tintSurfaces: ref.watch(tintSurfacesStateProvider),

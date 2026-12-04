@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,7 +58,7 @@ class VideoModeTileGlitch<T extends Enum> extends ConsumerWidget {
       trailing: Text(titleOf(current, ko)),
       enabled: setting.hasValue,
       onTap: () async {
-        final picked = await showMakotoChoice<T>(
+        final picked = await showShioriChoice<T>(
           context,
           title: title(ko),
           selected: current,

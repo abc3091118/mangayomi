@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 const collapseRoomReserveGlitch = ShioriSpace.s24 * 4;
 

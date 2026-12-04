@@ -109,7 +109,7 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
         startAutoScroll();
       }
     });
-    if (!isDesktop) {
+    if (!isDesktop && ref.read(fullScreenReaderStateProvider)) {
       hideSystemBarsGlitch(SystemBarsSurfaceGlitch.novel); // GLITCH
     }
     _discordReaderSession = discordRpc?.beginReaderSession();
@@ -203,7 +203,7 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
               controller: scrollController,
               child: NovelReaderSurfaceGlitch(
                 // GLITCH
-                child: SafeArea(
+                child: NovelReaderSafeAreaGlitch(
                   // GLITCH
                   top: !DuoGlitch.current, // GLITCH
                   bottom: !duoFoldedGlitch(
@@ -243,6 +243,9 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
                                 final removeExtraSpacing = ref.watch(
                                   novelRemoveExtraParagraphSpacingStateProvider,
                                 );
+                                final paragraphSpacing = ref
+                                    .watch(novelDefaultsGlitchProvider)
+                                    .paragraphSpacing;
                                 final customBackgroundColor = ref.watch(
                                   novelReaderThemeStateProvider,
                                 );
@@ -365,6 +368,7 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
                                             fontFamily: fontFamily,
                                             removeExtraSpacing:
                                                 removeExtraSpacing,
+                                            paragraphSpacing: paragraphSpacing,
                                             textAlignEnum: textAlignEnum,
                                             parsedTextColor: parsedTextColor,
                                             parsedBackgroundColor:
@@ -386,6 +390,8 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
                                                 textAlign: textAlignEnum,
                                                 removeExtraSpacing:
                                                     removeExtraSpacing,
+                                                paragraphSpacing:
+                                                    paragraphSpacing,
                                                 textColor: parsedTextColor,
                                                 backgroundColor:
                                                     parsedBackgroundColor,
@@ -568,7 +574,6 @@ extension _NovelReaderViewGlitch on _NovelWebViewState {
     // GLITCH
     updateNovelMenuSystemUiGlitch(
       fullScreenReader: fullScreenReader,
-      continuous: _readerMode.isContinuous,
       menuVisible: _isView,
     );
   }

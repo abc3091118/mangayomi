@@ -40,6 +40,7 @@ import UniformTypeIdentifiers
     let messenger = engineBridge.applicationRegistrar.messenger()
     MetalFXChannelGlitch.shared.attach(messenger) // GLITCH
     PageTranslateChannelGlitch.shared.attach(messenger) // GLITCH
+    PageOcrChannelGlitch.shared.attach(messenger) // GLITCH
     ReservedRegionsChannelGlitch.shared.attach(messenger) // GLITCH
     DuoSystemBarChannelGlitch.shared.attach(messenger) // GLITCH
     BackgroundDownloadsGlitch.shared.attach(messenger) // GLITCH

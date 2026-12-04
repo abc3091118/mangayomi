@@ -53,6 +53,15 @@ void main() {
       {'when': 'manual', 'allow_failure': true},
     ]);
     expect(ci['stages'], ['test', 'build', 'deploy']);
+    expect(ci['workflow']['rules'], [
+      {'if': r'$CI_COMMIT_TAG'},
+      {
+        'if': r'$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"',
+      },
+      {
+        'if': r'$CI_COMMIT_BRANCH == "glitch" && $CI_COMMIT_TITLE =~ /^chore\(glitch\): release /',
+      },
+    ]);
     for (final name in [
       'analyze',
       'test',
@@ -83,6 +92,17 @@ void main() {
         'build-ios',
         'build-windows',
       ]),
+    );
+    for (final name in ['build-android', 'build-macos', 'build-ios']) {
+      expect(
+        ci[name]['script'].toString(),
+        contains('.cargo-target-cache'),
+        reason: name,
+      );
+    }
+    expect(
+      ci['build-windows']['script'].toString(),
+      contains('CARGO_TARGET_DIR'),
     );
     expect(ci['.release-rules']['rules'].first['if'], r'$CI_COMMIT_TAG');
     expect(ci['.release-rules']['rules'].first['when'], isNull);

@@ -1,6 +1,6 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:flutter/services.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:material_ui/material_ui.dart';

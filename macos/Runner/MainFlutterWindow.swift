@@ -10,6 +10,7 @@ class MainFlutterWindow: NSWindow {
 
     MetalFXChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     PageTranslateChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
+    PageOcrChannelGlitch.shared.attach(flutterViewController.engine.binaryMessenger) // GLITCH
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     super.awakeFromNib()

@@ -2,7 +2,7 @@ import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/services/custom_fonts_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 import 'package:mangayomi/utils/error_toast.dart';

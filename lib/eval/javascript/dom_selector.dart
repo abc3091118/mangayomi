@@ -1,4 +1,6 @@
 import 'package:mangayomi/glitch/eval/javascript/dom_parser_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/eval/javascript/dom_selector_glitch.dart'; // GLITCH
+
 import 'dart:convert';
 
 import 'package:flutter_qjs/flutter_qjs.dart';
@@ -410,6 +412,7 @@ class Element {
     }
 }
 ''');
+    runtime.evaluate(domSelectorJsGlitch); // GLITCH
   }
 
   void dispose() {

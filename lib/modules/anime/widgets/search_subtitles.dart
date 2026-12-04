@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoSheet; // GLITCH
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -365,7 +364,7 @@ Future<ImdbSubtitle?> subtitlesSearchraggableMenu(
   required Chapter chapter,
   required bool isLocal,
 }) {
-  return showMakotoSheet<ImdbSubtitle>( // GLITCH
+  return showShioriSheet<ImdbSubtitle>(
     context,
     title: context.l10n.group_subtitles,
     builder: (_) => SubtitlesWidgetSearch(chapter: chapter, isLocal: isLocal),

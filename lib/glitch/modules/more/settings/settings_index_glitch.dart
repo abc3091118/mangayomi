@@ -19,6 +19,14 @@ final settingsIndexGlitch = <SettingsEntry>[
   for (final row in const [
     ('글리치', 'Glitch', '/glitch'),
     ('글리치 어시스턴트', 'Glitch Assistant', '/glitchAssistant'),
+    ('AI API', 'AI API', '/glitchAiApi'),
+    ('API 키', 'API key', '/glitchAiApi'),
+    ('모델', 'Model', '/glitchAiApi'),
+    ('만화 지침', 'Manga instructions', '/glitchAiApi'),
+    ('소설 지침', 'Novel instructions', '/glitchAiApi'),
+    ('글자 인식', 'Text recognition', 'translate'),
+    ('번역 수단', 'Translator', 'translate'),
+    ('OCR 모델', 'OCR model', '/glitchModels'),
     ('라이브싱크', 'Live Sync', '/glitchLiveSync'),
     ('프레임 보간', 'Frame interpolation', 'upscale-anime'),
     ('기본 업스케일', 'Default upscale', 'upscale-anime'),
@@ -56,6 +64,7 @@ final settingsIndexGlitch = <SettingsEntry>[
     ('커스텀 폰트', 'Custom fonts', '/glitchCustomFonts'),
     ('왼쪽에서 오른쪽으로 보기 기본값', 'Left to right by default', 'novel'),
     ('회차 준비 페이지 건너뛰기', 'Skip chapter transition page', 'novel'),
+    ('문단 간격', 'Paragraph spacing', 'novel'),
     ('왼쪽에서 오른쪽으로 보기 넘김 애니메이션 생략', 'Skip left-to-right page animation', 'novel'),
     ('탐색 최근 사용 숨기기', 'Hide recently used sources', 'browse'),
     ('인기 - 최신 전환', 'Swap popular and latest', 'browse'),
@@ -102,6 +111,7 @@ final settingsIndexGlitch = <SettingsEntry>[
         final glitch = ko ? '글리치' : 'Glitch';
         return switch (row.$3) {
           '/glitchAssistant' => ko ? '글리치 어시스턴트' : 'Glitch Assistant',
+          '/glitchAiApi' => ko ? '글리치 › AI API' : 'Glitch › AI API',
           '/glitchModels' =>
             ko ? '글리치 › 업스케일 › 만화' : 'Glitch › Upscale › Manga',
           '/glitchLiveSync' => ko ? '라이브싱크' : 'Live Sync',

@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:mangayomi/models/chapter.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/more/download_queue/download_ahead_glitch.dart';
 
 import 'novel_chapter_boundary_glitch.dart';

@@ -1,5 +1,6 @@
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_remote_image_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/services/custom_fonts_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/novel_page_turn_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
@@ -160,6 +161,7 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
   bool? _cachedPaginationRemoveExtraSpacing;
   TextAlign? _cachedPaginationTextAlign;
   TextScaler? _cachedPaginationTextScaler; // GLITCH
+  int? _cachedPaginationParagraphSpacingGlitch; // GLITCH
 
   @override
   bool scrolled = false;

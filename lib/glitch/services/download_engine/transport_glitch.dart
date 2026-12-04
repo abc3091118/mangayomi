@@ -24,7 +24,7 @@ typedef DownloadTranslateRequestGlitch = ({
   String target,
   String ocr,
   String series,
-  bool deferred,
+  String chapter,
 });
 
 class DownloadTransferGlitch {

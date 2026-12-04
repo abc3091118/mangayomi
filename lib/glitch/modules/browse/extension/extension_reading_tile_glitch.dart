@@ -8,7 +8,7 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_mode_glyph.dart';
 import 'package:mangayomi/modules/more/settings/reader/reader_screen.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/browse/extension/extension_upscale_tile_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart';
 import 'package:mangayomi/glitch/providers/video_enhance_glitch.dart';

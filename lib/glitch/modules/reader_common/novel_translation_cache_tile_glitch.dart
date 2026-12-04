@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 class NovelTranslationCacheTileGlitch extends ConsumerStatefulWidget {
   const NovelTranslationCacheTileGlitch({super.key, this.mangaId});

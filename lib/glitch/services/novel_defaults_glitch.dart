@@ -16,6 +16,7 @@ class NovelDefaultsConfigGlitch {
     this.tappingInversion = 0,
     this.showNavigationOverlayOnStart = false,
     this.skipChapterPage = false,
+    this.paragraphSpacing = 8,
   });
 
   final bool ltrByDefault;
@@ -23,6 +24,7 @@ class NovelDefaultsConfigGlitch {
   final int tappingInversion;
   final bool showNavigationOverlayOnStart;
   final bool skipChapterPage;
+  final int paragraphSpacing;
 
   static const defaults = NovelDefaultsConfigGlitch();
 
@@ -40,6 +42,10 @@ class NovelDefaultsConfigGlitch {
           int value when value >= 0 && value <= 3 => value,
           _ => 0,
         },
+        paragraphSpacing: switch (json['paragraph_spacing']) {
+          int value when value >= 0 && value <= 40 => value,
+          _ => 8,
+        },
       );
 
   Map<String, dynamic> toJson() => {
@@ -48,6 +54,7 @@ class NovelDefaultsConfigGlitch {
     'tapping_inversion': tappingInversion,
     'show_navigation_overlay_on_start': showNavigationOverlayOnStart,
     'skip_chapter_page': skipChapterPage,
+    'paragraph_spacing': paragraphSpacing,
   };
 
   NovelDefaultsConfigGlitch copyWith({
@@ -56,6 +63,7 @@ class NovelDefaultsConfigGlitch {
     int? tappingInversion,
     bool? showNavigationOverlayOnStart,
     bool? skipChapterPage,
+    int? paragraphSpacing,
   }) => NovelDefaultsConfigGlitch(
     ltrByDefault: ltrByDefault ?? this.ltrByDefault,
     navigationLayout: navigationLayout ?? this.navigationLayout,
@@ -63,6 +71,7 @@ class NovelDefaultsConfigGlitch {
     showNavigationOverlayOnStart:
         showNavigationOverlayOnStart ?? this.showNavigationOverlayOnStart,
     skipChapterPage: skipChapterPage ?? this.skipChapterPage,
+    paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
   );
 
   ReaderMode get readerMode =>
@@ -75,7 +84,8 @@ class NovelDefaultsConfigGlitch {
       other.navigationLayout == navigationLayout &&
       other.tappingInversion == tappingInversion &&
       other.showNavigationOverlayOnStart == showNavigationOverlayOnStart &&
-      other.skipChapterPage == skipChapterPage;
+      other.skipChapterPage == skipChapterPage &&
+      other.paragraphSpacing == paragraphSpacing;
 
   @override
   int get hashCode => Object.hash(
@@ -84,6 +94,7 @@ class NovelDefaultsConfigGlitch {
     tappingInversion,
     showNavigationOverlayOnStart,
     skipChapterPage,
+    paragraphSpacing,
   );
 }
 
@@ -132,6 +143,9 @@ class NovelDefaultsGlitch {
 ReaderMode novelDefaultReaderModeGlitch() =>
     NovelDefaultsGlitch.current.readerMode;
 
+double novelParagraphSpacingGlitch(bool removeExtraSpacing) =>
+    NovelDefaultsGlitch.current.paragraphSpacing / (removeExtraSpacing ? 2 : 1);
+
 class NovelDefaultsNotifierGlitch extends Notifier<NovelDefaultsConfigGlitch> {
   NovelDefaultsNotifierGlitch([NovelDefaultsStoreGlitch? store])
     : _store =
@@ -171,6 +185,11 @@ class NovelDefaultsNotifierGlitch extends Notifier<NovelDefaultsConfigGlitch> {
   Future<void> setTappingInversion(int value) {
     RangeError.checkValueInInterval(value, 0, 3, 'tappingInversion');
     return _update((current) => current.copyWith(tappingInversion: value));
+  }
+
+  Future<void> setParagraphSpacing(int value) {
+    RangeError.checkValueInInterval(value, 0, 40, 'paragraphSpacing');
+    return _update((current) => current.copyWith(paragraphSpacing: value));
   }
 
   Future<void> _update(

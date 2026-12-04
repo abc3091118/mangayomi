@@ -1,4 +1,5 @@
 import 'package:mangayomi/glitch/modules/novel/widgets/novel_remote_image_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/services/novel_defaults_glitch.dart'; // GLITCH
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widgets.dart' as widgets;
@@ -88,9 +89,7 @@ class NovelHtmlContent extends StatelessWidget {
         ),
         "p": Style(
           fontFamily: fontFamily,
-          margin: removeExtraSpacing
-              ? Margins.only(bottom: 4)
-              : Margins.only(bottom: 8),
+          margin: Margins.only(bottom: novelParagraphSpacingGlitch(removeExtraSpacing)), // GLITCH
           fontSize: FontSize(fontSize.toDouble()),
           lineHeight: LineHeight(lineHeight),
           textAlign: textAlign,

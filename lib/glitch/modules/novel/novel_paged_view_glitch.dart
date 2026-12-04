@@ -10,6 +10,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
     required int padding,
     required String? fontFamily,
     required bool removeExtraSpacing,
+    required int paragraphSpacing,
     required TextAlign textAlignEnum,
     required Color parsedTextColor,
     required Color parsedBackgroundColor,
@@ -31,6 +32,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
           padding,
           fontFamily,
           removeExtraSpacing,
+          paragraphSpacing,
           textAlignEnum,
           MediaQuery.textScalerOf(context),
           MediaQuery.devicePixelRatioOf(context),
@@ -57,6 +59,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
 
         if (_cachedPaginationTextScaler !=
                 MediaQuery.textScalerOf(context) || // GLITCH
+            _cachedPaginationParagraphSpacingGlitch != paragraphSpacing ||
             cachedPagination == null ||
             _cachedPaginationWidth != singlePageWidth ||
             _cachedPaginationHeight != pageHeight ||
@@ -83,6 +86,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
           _cachedPaginationTextScaler = MediaQuery.textScalerOf(
             context,
           ); // GLITCH
+          _cachedPaginationParagraphSpacingGlitch = paragraphSpacing;
           _cachedPaginationWidth = singlePageWidth;
           _cachedPaginationHeight = pageHeight;
           _cachedPaginationFontSize = fontSize;
@@ -274,6 +278,7 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
         padding,
         textAlign,
         removeExtraSpacing,
+        NovelDefaultsGlitch.current.paragraphSpacing,
         textColor,
         backgroundColor,
         showTts,
@@ -320,9 +325,9 @@ extension _NovelPagedViewGlitch on _NovelWebViewState {
             ),
             "p": Style(
               fontFamily: fontFamily,
-              margin: removeExtraSpacing
-                  ? Margins.only(bottom: 4)
-                  : Margins.only(bottom: 8),
+              margin: Margins.only(
+                bottom: novelParagraphSpacingGlitch(removeExtraSpacing),
+              ),
               fontSize: FontSize(effectiveFontSize), // GLITCH
               lineHeight: LineHeight(lineHeight),
               textAlign: textAlign,

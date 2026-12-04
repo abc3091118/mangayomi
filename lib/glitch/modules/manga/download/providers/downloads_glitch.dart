@@ -5,7 +5,6 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
-import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
 import 'package:mangayomi/glitch/providers/novel_translation_queue_glitch.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
@@ -55,6 +54,44 @@ import 'package:mangayomi/glitch/services/download_engine/transport_glitch.dart'
 final _lifetime = Provider<void>((ref) {
   ref.onDispose(DownloadsGlitch.dispose);
 });
+
+Future<DownloadTranslateRequestGlitch?> downloadTranslateRequestGlitch(
+  ProviderContainer container,
+  Chapter chapter,
+  Manga manga,
+) async {
+  DownloadTranslateRequestGlitch? skip(String why) {
+    AppLogger.log('Download translate: ${chapter.name}: skipped ($why)');
+    return null;
+  }
+
+  try {
+    final PageTranslateSettingGlitch setting =
+        await container.read(
+          pageTranslateOverrideProviderGlitch(manga.id!).future,
+        ) ??
+        await container.read(pageTranslateProviderGlitch.future);
+    if (!setting.enabled || !setting.useAssistant) {
+      return skip(
+        'overlay translation ${setting.enabled ? 'not on assistant' : 'off'}',
+      );
+    }
+    final source = setting.resolvedSource(manga.lang);
+    final target = setting.resolvedTarget(
+      container.read(l10nLocaleStateProvider),
+    );
+    if (source == target) return skip('source $source = target');
+    return (
+      source: source,
+      target: target,
+      ocr: setting.ocr,
+      series: '${manga.source}/${manga.name}',
+      chapter: assistantChapterGlitch(chapter) ?? '',
+    );
+  } catch (error) {
+    return skip('$error');
+  }
+}
 
 class DownloadsGlitch with WidgetsBindingObserver {
   DownloadsGlitch._(this._container);
@@ -486,42 +523,7 @@ class DownloadsGlitch with WidgetsBindingObserver {
   Future<DownloadTranslateRequestGlitch?> _translate(
     Chapter chapter,
     Manga manga,
-  ) async {
-    DownloadTranslateRequestGlitch? skip(String why) {
-      AppLogger.log('Download translate: ${chapter.name}: skipped ($why)');
-      return null;
-    }
-
-    try {
-      if (!await DownloadTranslateSettingGlitch.read()) {
-        return skip('download translate off');
-      }
-      final PageTranslateSettingGlitch setting =
-          await _container.read(
-            pageTranslateOverrideProviderGlitch(manga.id!).future,
-          ) ??
-          await _container.read(pageTranslateProviderGlitch.future);
-      if (!setting.enabled || !setting.useAssistant) {
-        return skip(
-          'overlay translation ${setting.enabled ? 'not on assistant' : 'off'}',
-        );
-      }
-      final source = setting.resolvedSource(manga.lang);
-      final target = setting.resolvedTarget(
-        _container.read(l10nLocaleStateProvider),
-      );
-      if (source == target) return skip('source $source = target');
-      return (
-        source: source,
-        target: target,
-        ocr: setting.ocr,
-        series: '${manga.source}/${manga.name}',
-        deferred: await _upscaleMode(chapter) != MangaUpscaleModeGlitch.off,
-      );
-    } catch (error) {
-      return skip('$error');
-    }
-  }
+  ) => downloadTranslateRequestGlitch(_container, chapter, manga);
 
   Future<MangaUpscaleModeGlitch> _upscaleMode(Chapter chapter) async {
     final mode = await _container.read(downloadUpscaleProviderGlitch.future);

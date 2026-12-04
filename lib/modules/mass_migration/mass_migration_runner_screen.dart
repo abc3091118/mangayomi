@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice; // GLITCH
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -229,7 +228,7 @@ class _MassMigrationRunnerScreenState
   Future<void> _pickAnotherCandidate(int index) async {
     final item = _resolvedItems[index];
     final l10n = context.l10n;
-    final selected = await showMakotoChoice<MManga>( // GLITCH
+    final selected = await showShioriChoice<MManga>(
       context,
       title: l10n.mass_migration_choose_another_result,
       selected: item.selectedCandidate,

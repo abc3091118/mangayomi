@@ -2,7 +2,7 @@ name: mangayomi
 description: Free and open source manga reader and anime streaming
   cross-plateform app inspired by Tachiyomi and Aniyomi.
 publish_to: "none"
-version: 0.9.495+13208 # GLITCH
+version: 0.9.502+13216 # GLITCH
 
 environment:
   sdk: ^3.14.0
@@ -22,8 +22,6 @@ dependencies:
   material_ui: ^1.11.0
   shiori:
     path: packages/shiori
-  makoto: # GLITCH
-    path: packages/makoto
   mangayomi_sync:
     path: packages/mangayomi_sync
   remote_webview_interceptor:
@@ -108,7 +106,7 @@ dependencies:
   flutter_discord_rpc_fork:
     git:
       url: https://codeflation.com/april/flutter-discord-rpc.git # GLITCH
-      ref: b74a8ccff41ac55b21dd5956c8c46512f7c1f278
+      ref: a15a5ae015098a7424f766f36e533a37516c5e0a
   table_calendar: ^3.2.0
   local_auth: ^3.0.1
   wakelock_plus: ^1.7.0
@@ -141,16 +139,7 @@ dependency_overrides:
   protobuf: ^5.0.0
   ffi: ^2.1.3
   html: 0.15.6
-  package_info_plus:
-    git:
-      url: https://codeflation.com/april/plus_plugins.git # GLITCH
-      path: packages/package_info_plus/package_info_plus
-      ref: 9a4db3e93f55dbf0713d3ca23f43985873d15f3a
-  device_info_plus:
-    git:
-      url: https://codeflation.com/april/plus_plugins.git # GLITCH
-      path: packages/device_info_plus/device_info_plus
-      ref: 9a4db3e93f55dbf0713d3ca23f43985873d15f3a
+  package_info_plus: ^10.2.2 # GLITCH
 
 dev_dependencies:
   flutter_test:

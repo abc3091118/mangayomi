@@ -1,3 +1,4 @@
+// shiori-file: the token values are defined here
 // Shiori, the design system the interface is written against. The contract,
 // and the reasoning behind each value, is docs/design/DESIGN.md in the app.
 //
@@ -432,6 +433,14 @@ abstract final class ShioriSpace {
   static const double s24 = 24;
   static const double s32 = 32;
   static const double s48 = 48;
+}
+
+abstract final class ShioriLayout {
+  static const double columnCenter = ShioriSpace.s48;
+  static const double statusBand = 112;
+  static const double foldedBackTop = 160;
+  static const double bandExtra = ShioriSpace.s12;
+  static const double contentWidth = 640;
 }
 
 /// Corner radii, one per role.

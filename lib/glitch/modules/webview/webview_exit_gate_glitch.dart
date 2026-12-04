@@ -1,7 +1,7 @@
 import 'package:mangayomi/glitch/services/http/sni_webview_proxy_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_error_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 

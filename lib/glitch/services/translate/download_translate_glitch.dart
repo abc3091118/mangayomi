@@ -35,6 +35,7 @@ typedef DownloadTranslatePageGlitch = Future<Object?> Function(
   required String source,
   required String target,
   String ocr,
+  String translator,
   String? series,
   String? chapter,
   int? page,
@@ -94,8 +95,9 @@ Future<void> translateDownloadedChapterGlitch({
           source: source,
           target: target,
           ocr: setting.ocr,
+          translator: setting.translator,
           series: manga == null ? null : '${manga.source}/${manga.name}',
-          chapter: chapter.name,
+          chapter: assistantChapterGlitch(chapter),
           page: i,
           cancellation: cancellation,
         );
@@ -159,110 +161,6 @@ Future<File> downloadTranslationMarkerGlitch(
   '${(await getApplicationSupportDirectory()).path}/glitch_translate/'
   'chapters-v2/${md5.convert(utf8.encode('$chapterId|$source|$target|$ocr|$assistant'))}',
 );
-
-Future<File> _deferredFile(int chapterId) async => File(
-  '${(await getApplicationSupportDirectory()).path}/glitch_translate/'
-  'deferred/$chapterId.json',
-);
-
-/// Page notes the assistant translated before the phone's upscale replaces
-/// the page bytes; the download translate runner keys them afterwards.
-Future<void> writeDeferredTranslationGlitch(
-  int chapterId,
-  List<List<TranslatedBlockGlitch>?> pages, {
-  required String source,
-  required String target,
-  required String ocr,
-  required String assistant,
-}) async => writeJsonFileGlitch(await _deferredFile(chapterId), {
-  'source': source,
-  'target': target,
-  'ocr': ocr,
-  'assistant': assistant.trim(),
-  'pages': [
-    for (final blocks in pages)
-      if (blocks == null) null else [for (final b in blocks) b.toJson()],
-  ],
-});
-
-Future<List<List<TranslatedBlockGlitch>?>?> readDeferredTranslationGlitch(
-  int chapterId, {
-  required String source,
-  required String target,
-  required String ocr,
-  required String assistant,
-}) async {
-  final file = await _deferredFile(chapterId);
-  if (!await file.exists()) return null;
-  // shortcut: a sidecar left by a deleted download still applies to a later
-  // re-download of the same chapter id; add page digests if that bites.
-  try {
-    final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-    if (json['source'] != source ||
-        json['target'] != target ||
-        json['ocr'] != ocr ||
-        json['assistant'] != assistant.trim()) {
-      return null;
-    }
-    return [
-      for (final page in json['pages'] as List)
-        if (page == null)
-          null
-        else
-          [
-            for (final block in page as List)
-              TranslatedBlockGlitch.fromJson(block as Map<String, dynamic>),
-          ],
-    ];
-  } catch (_) {
-    return null;
-  }
-}
-
-Future<void> deleteDeferredTranslationGlitch(int chapterId) async {
-  final file = await _deferredFile(chapterId);
-  if (await file.exists()) await file.delete();
-}
-
-DownloadTranslatePageGlitch deferredTranslatePageGlitch(
-  List<List<TranslatedBlockGlitch>?> pages, {
-  required String assistant,
-  required DownloadTranslatePageGlitch fallback,
-}) =>
-    (
-      path, {
-      required source,
-      required target,
-      ocr = PageTranslateSettingGlitch.ocrPlatform,
-      series,
-      chapter,
-      page,
-      cancellation,
-    }) async {
-      final blocks = page == null || page >= pages.length ? null : pages[page];
-      if (blocks == null || series == null) {
-        return fallback(
-          path,
-          source: source,
-          target: target,
-          ocr: ocr,
-          series: series,
-          chapter: chapter,
-          page: page,
-          cancellation: cancellation,
-        );
-      }
-      await storePageTranslationGlitch(
-        path,
-        blocks,
-        source: source,
-        target: target,
-        ocr: ocr,
-        series: series,
-        assistant: assistant,
-      );
-      return blocks;
-    };
 
 final _baselineWrites = DbWriteQueue();
 
@@ -477,12 +375,16 @@ class DownloadTranslateGlitch {
             continue;
           }
           final setting = await _setting(manga.id);
-          if (setting == null || !setting.enabled || !setting.useAssistant) {
+          if (setting == null ||
+              !setting.enabled ||
+              setting.translator ==
+                  PageTranslateSettingGlitch.translatorPlatform) {
             _done.add(id);
             continue;
           }
-          final assistant = (await RemoteUpscaleConfigStoreGlitch.read()).url
-              .trim();
+          final assistant = setting.usesAssistant
+              ? (await RemoteUpscaleConfigStoreGlitch.read()).url.trim()
+              : setting.translator;
           if (assistant.isEmpty) return;
           final marker = await _marker(id, setting, assistant, manga.lang);
           if (await marker.exists()) {
@@ -495,13 +397,6 @@ class DownloadTranslateGlitch {
             continue;
           }
           if (_disposed || readingSessionActiveGlitch) return;
-          final deferred = await readDeferredTranslationGlitch(
-            id,
-            source: setting.resolvedSource(manga.lang),
-            target: setting.resolvedTarget(ref.read(l10nLocaleStateProvider)),
-            ocr: setting.ocr,
-            assistant: assistant,
-          );
           final cancellation = _cancellation = GlitchRequestCancellation();
           try {
             await translateDownloadedChapterGlitch(
@@ -510,19 +405,12 @@ class DownloadTranslateGlitch {
               setting: setting,
               locale: ref.read(l10nLocaleStateProvider),
               archivePages: zipPagesGlitch,
-              translate: deferred == null
-                  ? translatePageGlitch
-                  : deferredTranslatePageGlitch(
-                      deferred,
-                      assistant: assistant,
-                      fallback: translatePageGlitch,
-                    ),
+              translate: translatePageGlitch,
               cancellation: cancellation,
               allowed: _checkRuntime,
             );
             cancellation.throwIfCancelled();
             await marker.create(recursive: true);
-            await deleteDeferredTranslationGlitch(id);
             _done.add(id);
             _failedUntil.remove(id);
           } on GlitchRequestCancelled {

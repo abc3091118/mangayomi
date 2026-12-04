@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoChoice; // GLITCH
 import 'dart:io';
 
 import 'package:archive/archive.dart';
@@ -224,7 +223,7 @@ class DataAndStorage extends ConsumerWidget {
     (String, String) location,
   ) async {
     final l10n = context.l10n;
-    final pickCustom = await showMakotoChoice<bool>( // GLITCH
+    final pickCustom = await showShioriChoice<bool>(
       context,
       title: l10n.download_location,
       selected: location.$2.isNotEmpty,

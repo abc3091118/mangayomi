@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/browse/extension/extension_exit_tile_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_assistant_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_store_glitch.dart';

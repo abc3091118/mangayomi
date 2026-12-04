@@ -6,7 +6,7 @@ import 'assistant_admin_screen_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/glitch/modules/reader_common/novel_translation_cache_tile_glitch.dart';
 import 'package:go_router/go_router.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/remote_upscale_glitch.dart';
 import 'package:mangayomi/modules/more/widgets/list_tile_widget.dart';
 

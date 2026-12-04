@@ -4,7 +4,7 @@ import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 import 'package:mangayomi/modules/more/widgets/list_tile_widget.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 String _label(SystemBarsSurfaceGlitch surface, bool ko) => switch (surface) {
   SystemBarsSurfaceGlitch.manga => ko ? '만화 뷰어' : 'Manga reader',
@@ -31,7 +31,7 @@ class SystemBarsTileGlitch extends ConsumerWidget {
       title: title,
       subtitle: on.isEmpty ? (ko ? '사용 안 함' : 'Off') : on.join(', '),
       icon: Symbols.fullscreen_exit_rounded,
-      onTap: () => showMakotoSheet<void>(
+      onTap: () => showShioriSheet<void>(
         context,
         title: title,
         builder: (_) => const _SystemBarsSheetGlitch(),

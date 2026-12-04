@@ -1,6 +1,6 @@
 import 'library_activity_glitch.dart';
 
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 import 'dart:async';
 

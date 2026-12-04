@@ -37,7 +37,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/library_update_concurrency_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/reader_keys_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/page_turn_tile_glitch.dart';
@@ -259,6 +259,11 @@ class GlitchSettingsScreen extends StatelessWidget {
               onTap: () => context.push('/glitchLiveSync'),
             ),
             const GlitchAssistantTile(),
+            ListTileWidget(
+              title: 'AI API',
+              icon: Symbols.key_rounded,
+              onTap: () => context.push('/glitchAiApi'),
+            ),
             for (final section in GlitchSectionGlitch.all)
               GlitchSectionTileGlitch(section),
             const ReaderSettingsResetTileGlitch(),

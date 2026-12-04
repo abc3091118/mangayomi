@@ -34,6 +34,7 @@
 		A19200000000000000000003 /* MetalFXChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000004 /* MetalFXChannelGlitch.swift */; };
 		A19200000000000000000007 /* PageTranslateGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000008 /* PageTranslateGlitch.swift */; };
 		A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */; };
+		A192000000000000000000A1 /* PageOcrGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A192000000000000000000A0 /* PageOcrGlitch.swift */; };
 		A19200000000000000000010 /* ReservedRegionsChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000011 /* ReservedRegionsChannelGlitch.swift */; };
 		A19200000000000000000012 /* DuoGlassChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000013 /* DuoGlassChannelGlitch.swift */; };
 		A19200000000000000000016 /* DuoSystemBarChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000017 /* DuoSystemBarChannelGlitch.swift */; };
@@ -131,6 +132,7 @@
 		A19200000000000000000004 /* MetalFXChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/MetalFXChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000008 /* PageTranslateGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/PageTranslateGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/CoreMLUpscaleGlitch.swift; sourceTree = SOURCE_ROOT; };
+		A192000000000000000000A0 /* PageOcrGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/PageOcrGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000011 /* ReservedRegionsChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/ReservedRegionsChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000013 /* DuoGlassChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/DuoGlassChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000017 /* DuoSystemBarChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/DuoSystemBarChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
@@ -255,6 +257,7 @@
 				A19200000000000000000013 /* DuoGlassChannelGlitch.swift */,
 				A19200000000000000000008 /* PageTranslateGlitch.swift */,
 				A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */,
+				A192000000000000000000A0 /* PageOcrGlitch.swift */,
 				A19200000000000000000017 /* DuoSystemBarChannelGlitch.swift */,
 				A19200000000000000000002 /* MetalFXImageGlitch.swift */,
 				A13500000000000000000002 /* BackgroundDownloadsGlitch.swift */,
@@ -540,6 +543,7 @@
 				A19200000000000000000016 /* DuoSystemBarChannelGlitch.swift in Sources */,
 				A19200000000000000000007 /* PageTranslateGlitch.swift in Sources */,
 				A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */,
+				A192000000000000000000A1 /* PageOcrGlitch.swift in Sources */,
 				A19200000000000000000001 /* MetalFXImageGlitch.swift in Sources */,
 				A13500000000000000000001 /* BackgroundDownloadsGlitch.swift in Sources */,
 				A17200000000000000000001 /* DownloadRuntimeGlitch.swift in Sources */,

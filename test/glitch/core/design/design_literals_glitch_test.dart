@@ -20,7 +20,7 @@ final _allowFile = RegExp(r'//\s*shiori-file:\s*\S');
 void main() {
   final files =
       [
-        for (final root in ['lib/glitch', 'packages/makoto/lib'])
+        for (final root in ['lib/glitch', 'packages/shiori/lib'])
           ...Directory(root).listSync(recursive: true),
       ].whereType<File>().where(
         (f) =>
@@ -30,7 +30,7 @@ void main() {
       );
 
   for (final MapEntry(key: name, value: pattern) in _patterns.entries) {
-    test('no $name in the Glitch layer or Makoto without a reason', () {
+    test('no $name in the Glitch layer or Shiori without a reason', () {
       final regex = RegExp(pattern);
       final offenders = <String>[];
       for (final file in files) {

@@ -5,7 +5,7 @@ import 'package:mangayomi/glitch/modules/main_view/duo_glass_glitch.dart';
 import 'package:mangayomi/glitch/modules/main_view/duo_system_bar_glitch.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart';
 import 'package:go_router/go_router.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

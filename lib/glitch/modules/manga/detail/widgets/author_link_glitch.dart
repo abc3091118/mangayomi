@@ -10,7 +10,7 @@ import 'package:mangayomi/services/isolate_service.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 
 import 'author_filter_glitch.dart';
 

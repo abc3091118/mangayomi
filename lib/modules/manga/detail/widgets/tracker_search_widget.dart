@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoSheet; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -232,7 +231,7 @@ Future<TrackSearch?> trackersSearchDraggableMenu(
   required Track track,
   required ItemType itemType,
 }) {
-  return showMakotoSheet<TrackSearch>( // GLITCH
+  return showShioriSheet<TrackSearch>(
     context,
     title: track.syncId == null ? null : trackInfos(track.syncId!).$2,
     builder: (_) => TrackerWidgetSearch(track: track, itemType: itemType),

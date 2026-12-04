@@ -53,6 +53,9 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
         throw const LiveSyncErrorGlitch('incompatible_server');
       }
       await _settingsReady;
+      if (_settingsFailed) {
+        throw const LiveSyncErrorGlitch('settings_unavailable');
+      }
       await account.selectLive(true);
       // ignore: invalid_use_of_protected_member
       if (!ref.read(liveSyncAccountProviderGlitch).liveSelected) {
@@ -218,7 +221,8 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
       _status(busy: false, synced: _now());
     } on LiveSyncErrorGlitch catch (error) {
       if (epoch == _epoch) _status(busy: false, error: error.code);
-    } catch (_) {
+    } catch (e, st) {
+      recordError(e, stack: st, source: 'live_sync replace');
       if (epoch == _epoch) _status(busy: false, error: 'sync_failed');
     } finally {
       for (final watch in watches) {
@@ -247,7 +251,8 @@ extension LiveSyncLibraryReplacementGlitch on LiveSyncRuntimeGlitch {
       }
       _initializing = false;
       if (epoch == _epoch) {
-        _status(busy: false, phase: '');
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        _status(busy: false, phase: '', error: state.error);
         wake(immediate: true, force: true);
       }
     }

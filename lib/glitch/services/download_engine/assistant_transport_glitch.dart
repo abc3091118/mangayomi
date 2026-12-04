@@ -9,10 +9,9 @@ import 'package:mangayomi/glitch/models/download_job_glitch.dart';
 import 'package:mangayomi/glitch/services/download_manager/download_receipt_glitch.dart';
 import 'package:mangayomi/glitch/services/file_setting_glitch.dart';
 import 'package:mangayomi/glitch/services/http/hls_key_glitch.dart';
+import 'package:mangayomi/glitch/services/http/sni_fragment_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_client_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/assistant_ocr_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
-import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/wireguard/exit_route_glitch.dart';
 import 'package:mangayomi/models/page.dart';
@@ -41,7 +40,8 @@ String downloadAssistantKeyGlitch(String identity, String url) =>
     sha1.convert(utf8.encode('$identity|$url')).toString();
 
 class _DeclinedGlitch implements Exception {
-  const _DeclinedGlitch();
+  const _DeclinedGlitch(this.reason);
+  final String reason;
 }
 
 class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
@@ -50,6 +50,8 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     this.config = _config,
     this.enabled = _enabled,
     this.active = _always,
+    this.log = _log,
+    this.network = assistantNetworkGlitch,
     this.interval = const Duration(seconds: 3),
   });
 
@@ -57,6 +59,8 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
   final RemoteUpscaleConfigGlitch Function() config;
   final bool Function() enabled;
   final bool Function() active;
+  final void Function(String message) log;
+  final Map<String, Object?>? Function() network;
   final Duration interval;
   final delegated = ValueNotifier<Set<int>>(const {});
   final _declined = <int>{};
@@ -71,6 +75,10 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
   bool _polling = false;
   static const pollConcurrency = 6;
   Set<String>? _kinds;
+  String _networkWarned = '';
+  String _health = '';
+  List<String> _missing = const [];
+  String? _missingLogged;
   String _probedFor = '';
   DateTime _probedAt = DateTime.fromMillisecondsSinceEpoch(0);
   Future<Set<String>>? _probing;
@@ -79,6 +87,8 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
       RemoteUpscaleConfigStoreGlitch.current;
   static bool _enabled() => DownloadAssistantGlitch.current;
   static bool _always() => true;
+  static void _log(String message) =>
+      AppLogger.log(message, logLevel: LogLevel.warning);
 
   @override
   bool get detached => true;
@@ -91,7 +101,7 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     _engine = null;
   }
 
-  bool get delegating => enabled() && config().active;
+  bool get delegating => enabled() && config().url.trim().isNotEmpty;
 
   @override
   bool accepts(DownloadTransferGlitch transfer) {
@@ -107,10 +117,17 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     if (scheme != 'http' && scheme != 'https') return false;
     try {
       final exit = ExitRouteGlitch.of(page.headers);
-      return exit == null || exit == exitAssistantGlitch;
+      return exit == null ||
+          exit == exitAssistantGlitch ||
+          _skip(transfer, 'exit $exit');
     } on FormatException {
-      return false;
+      return _skip(transfer, 'exit marker unreadable');
     }
+  }
+
+  bool _skip(DownloadTransferGlitch transfer, String why) {
+    log('Glitch Assistant skipped ${transfer.title}: $why');
+    return false;
   }
 
   @override
@@ -131,6 +148,10 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     }
     final settings = config();
     if (!await _supported(settings, transfer.kind)) {
+      _skip(
+        transfer,
+        _health.isEmpty ? 'no ${transfer.kind} jobs' : 'health $_health',
+      );
       return _forward(transfer, fetch, progress);
     }
     final key = downloadAssistantKeyGlitch(
@@ -154,11 +175,20 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
       await _finish(transfer.id, settings, key, subtitles);
       return;
     }
+    if (network() != null && !await _supported(settings, 'network')) {
+      _networkLog(settings);
+    }
     final translate =
         transfer.translate != null &&
         await _supported(settings, 'post:translate');
     if (transfer.translate != null && !translate) {
       _translateLog(transfer, 'assistant without post:translate');
+    }
+    if (translate && _missing.isNotEmpty && _missingLogged != _probedFor) {
+      _missingLogged = _probedFor;
+      log(
+        'Glitch Assistant translate: ${_missing.join(' and ')} not installed',
+      );
     }
     final Map<String, dynamic> status;
     try {
@@ -181,7 +211,8 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
       status =
           existing ??
           await _register(settings, key, transfer, fetch, translate);
-    } on _DeclinedGlitch {
+    } on _DeclinedGlitch catch (declined) {
+      log('Glitch Assistant declined ${transfer.title}: ${declined.reason}');
       _declined.add(transfer.id);
       return _forward(transfer, fetch, progress);
     }
@@ -322,7 +353,7 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     try {
       final input = InputFileStream(zip.path);
       try {
-        await _extract(transfer, input, settings.url);
+        await _extract(transfer, input);
       } finally {
         await input.close();
       }
@@ -338,92 +369,26 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
   static Future<void> _extract(
     DownloadTransferGlitch transfer,
     InputFileStream input,
-    String assistant,
   ) async {
-    final files = ZipDecoder()
-        .decodeStream(input)
-        .files
-        .where((file) => file.isFile && !p.basename(file.name).startsWith('.'));
-    final entries = files.where((file) => !file.name.endsWith('.json')).toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
-    final notes = {
-      for (final file in files)
-        if (file.name.endsWith('.json'))
-          p.basenameWithoutExtension(file.name): file,
-    };
+    final entries =
+        ZipDecoder()
+            .decodeStream(input)
+            .files
+            .where(
+              (file) =>
+                  file.isFile &&
+                  !p.basename(file.name).startsWith('.') &&
+                  !file.name.endsWith('.json'),
+            )
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
     if (entries.length != transfer.files.length) {
       throw const FormatException('Page count mismatch');
     }
-    final translate = transfer.translate;
-    final deferred = <List<TranslatedBlockGlitch>?>[];
-    var translated = 0;
     for (var index = 0; index < entries.length; index++) {
       final bytes = entries[index].readBytes()!;
       entries[index].clear();
-      final page = await storeDownloadedPageGlitch(
-        transfer.files[index],
-        bytes,
-      );
-      final note = translate == null
-          ? null
-          : notes[p.basenameWithoutExtension(entries[index].name)];
-      final blocks = note == null ? null : _blocks(note);
-      note?.clear();
-      if (translate?.deferred ?? false) {
-        deferred.add(blocks);
-      } else if (blocks != null) {
-        await storePageTranslationGlitch(
-          page.path,
-          blocks,
-          source: translate!.source,
-          target: translate.target,
-          ocr: translate.ocr,
-          series: translate.series,
-          assistant: assistant,
-        );
-        translated++;
-      }
-    }
-    if (translate == null) return;
-    if (translate.deferred) {
-      if (deferred.any((blocks) => blocks != null)) {
-        await writeDeferredTranslationGlitch(
-          transfer.id,
-          deferred,
-          source: translate.source,
-          target: translate.target,
-          ocr: translate.ocr,
-          assistant: assistant,
-        );
-      }
-    } else if (translated == entries.length) {
-      await (await downloadTranslationMarkerGlitch(
-        transfer.id,
-        source: translate.source,
-        target: translate.target,
-        ocr: translate.ocr,
-        assistant: assistant.trim(),
-      )).create(recursive: true);
-    }
-  }
-
-  static List<TranslatedBlockGlitch>? _blocks(ArchiveFile note) {
-    try {
-      final blocks = assistantPageResultGlitch(
-        jsonDecode(utf8.decode(note.readBytes()!)),
-      ).blocks.where((block) => block.text.trim().isNotEmpty);
-      if (blocks.any((block) => block.translation == null)) return null;
-      return [
-        for (final block in blocks)
-          TranslatedBlockGlitch(
-            block.rect,
-            block.text,
-            block.translation!,
-            plain: block.plain,
-          ),
-      ];
-    } catch (_) {
-      return null;
+      await storeDownloadedPageGlitch(transfer.files[index], bytes);
     }
   }
 
@@ -440,23 +405,30 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
     return existing != null && verifiedDownloadFile(page, existing);
   }
 
-  static void _translateLog(DownloadTransferGlitch transfer, String why) =>
-      AppLogger.log(
-        'Glitch Assistant translate: ${transfer.title}: $why',
-        logLevel: LogLevel.warning,
-      );
+  void _networkLog(RemoteUpscaleConfigGlitch settings) {
+    final signature = '${settings.url}|${settings.token}';
+    if (_networkWarned == signature) return;
+    _networkWarned = signature;
+    log(
+      'Glitch Assistant: assistant without network settings, '
+      'SNI-blocked hosts fall back to the phone',
+    );
+  }
+
+  void _translateLog(DownloadTransferGlitch transfer, String why) =>
+      log('Glitch Assistant translate: ${transfer.title}: $why');
 
   Never _failed(Map<String, dynamic> status) {
     final code = status['http_status'] as int?;
     final error = '${status['error'] ?? 'failed'}';
-    if (code == 401 || code == 403 || code == 451) {
-      throw const _DeclinedGlitch();
-    }
-    if ((code != null && code >= 400 && code < 500) ||
+    if ((code != null &&
+            code >= 400 &&
+            code < 500 &&
+            !const {401, 403, 429, 451}.contains(code)) ||
         error == 'hls_segment_markup') {
       throw DownloadRetryGlitch('Glitch Assistant: $error', refresh: true);
     }
-    throw StateError('Glitch Assistant: $error');
+    throw _DeclinedGlitch(code == null ? error : '$error (HTTP $code)');
   }
 
   Future<void> _forward(
@@ -517,13 +489,14 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
         else
           'url': url,
         'headers': ExitRouteGlitch.strip(page.headers) ?? const {},
+        'network': ?network(),
         if (transfer.translate case final post? when translate)
           'post': {
             'translate': {
               'source': post.source,
               'target': post.target,
               'series': assistantNameGlitch(post.series),
-              'chapter': assistantNameGlitch(transfer.title),
+              'chapter': assistantNameGlitch(post.chapter),
             },
           },
         if (_subtitles(transfer) case final subtitles when subtitles.isNotEmpty)
@@ -534,7 +507,7 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
         'title': transfer.title,
       },
     );
-    _check(code);
+    _check(code, body);
     if (body == null) {
       throw const FormatException('Glitch Assistant sent an unreadable answer');
     }
@@ -547,7 +520,7 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
   ) async {
     final (code, body) = await _json('GET', _endpoint(settings, key), settings);
     if (code == 404) return null;
-    _check(code);
+    _check(code, body);
     return body;
   }
 
@@ -586,7 +559,12 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
         settings,
       );
       final jobs = body?['download_jobs'];
+      _health = code == 200 ? '' : 'HTTP $code';
       if (code != 200 || jobs is! Map) return const {};
+      _missing = [
+        if (body?['page_ocr'] == false) 'page OCR',
+        if (body?['translate'] == false) 'translation model',
+      ];
       return {
         ...switch (jobs['kinds']) {
           final List kinds => {for (final kind in kinds) '$kind'},
@@ -594,18 +572,26 @@ class AssistantDownloadTransportGlitch implements DownloadTransportGlitch {
         },
         if (jobs['post'] case final List post)
           for (final name in post) 'post:$name',
+        if (jobs['network'] == true) 'network',
       };
-    } catch (_) {
+    } catch (error) {
+      _health = '$error';
       return const {};
     }
   }
 
-  static void _check(int code) {
+  static void _check(int code, Map<String, dynamic>? body) {
     if (code >= 200 && code < 300) return;
     if (code == 429 || code >= 500) {
       throw HttpException('Glitch Assistant HTTP $code');
     }
-    throw const _DeclinedGlitch();
+    final reason = switch (body?['error']) {
+      {'code': final name, 'message': final message} => ' $name: $message',
+      {'code': final name} => ' $name',
+      final String name => ' $name',
+      _ => '',
+    };
+    throw _DeclinedGlitch('HTTP $code$reason');
   }
 
   static Future<(int, Map<String, dynamic>?)> _json(

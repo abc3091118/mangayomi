@@ -11,6 +11,7 @@ import 'package:mangayomi/glitch/router/route_extra_codec_glitch.dart'; // GLITC
 import 'package:mangayomi/glitch/modules/library/providers/library_activity_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/assistant_screen_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/more/settings/ai_api_screen_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/live_sync_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/novel/novel_route_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/more/settings/downloaded_works_glitch.dart'; // GLITCH
@@ -281,6 +282,7 @@ class RouterNotifier extends ChangeNotifier {
     _genericRoute(name: "glitchLiveSync", child: const LiveSyncScreenGlitch()),
     _genericRoute<String>(name: "glitchSection", builder: (id) => GlitchSectionScreenGlitch(id)), // GLITCH
     _genericRoute(name: "glitchAssistant", child: const GlitchAssistantScreen()), // GLITCH
+    _genericRoute(name: "glitchAiApi", child: const AiApiScreenGlitch()), // GLITCH
     _genericRoute(name: "glitchCustomFonts", child: const CustomFontsScreenGlitch()), // GLITCH
     _genericRoute(name: "glitchWireguard", child: const WireguardScreenGlitch()), // GLITCH
     _genericRoute(name: "glitchExitSources", child: const ExitSourcesScreenGlitch()), // GLITCH

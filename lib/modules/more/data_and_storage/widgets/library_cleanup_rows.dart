@@ -1,4 +1,3 @@
-import 'package:makoto/makoto.dart' show showMakotoMultiChoice; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,7 +52,7 @@ class LibraryCleanupRows extends ConsumerWidget {
 /// Asks which kinds to remove, ticked rather than typed, then removes them.
 Future<void> _clearLibrary(BuildContext context, WidgetRef ref) async {
   final l10n = context.l10n;
-  final types = await showMakotoMultiChoice<ItemType>( // GLITCH
+  final types = await showShioriMultiChoice<ItemType>(
     context,
     title: l10n.clear_library,
     confirmLabel: l10n.remove,

@@ -35,6 +35,7 @@
 		A19200000000000000000003 /* MetalFXChannelGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000004 /* MetalFXChannelGlitch.swift */; };
 		A19200000000000000000007 /* PageTranslateGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19200000000000000000008 /* PageTranslateGlitch.swift */; };
 		A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */; };
+		A192000000000000000000A1 /* PageOcrGlitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A192000000000000000000A0 /* PageOcrGlitch.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -100,6 +101,7 @@
 		A19200000000000000000004 /* MetalFXChannelGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/MetalFXChannelGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A19200000000000000000008 /* PageTranslateGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/PageTranslateGlitch.swift; sourceTree = SOURCE_ROOT; };
 		A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/CoreMLUpscaleGlitch.swift; sourceTree = SOURCE_ROOT; };
+		A192000000000000000000A0 /* PageOcrGlitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../native_glitch/apple/PageOcrGlitch.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -192,6 +194,7 @@
 				A19200000000000000000004 /* MetalFXChannelGlitch.swift */,
 				A19200000000000000000008 /* PageTranslateGlitch.swift */,
 				A1920000000000000000000C /* CoreMLUpscaleGlitch.swift */,
+				A192000000000000000000A0 /* PageOcrGlitch.swift */,
 				A19200000000000000000002 /* MetalFXImageGlitch.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
@@ -459,6 +462,7 @@
 				A19200000000000000000003 /* MetalFXChannelGlitch.swift in Sources */,
 				A19200000000000000000007 /* PageTranslateGlitch.swift in Sources */,
 				A1920000000000000000000B /* CoreMLUpscaleGlitch.swift in Sources */,
+				A192000000000000000000A1 /* PageOcrGlitch.swift in Sources */,
 				A19200000000000000000001 /* MetalFXImageGlitch.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);

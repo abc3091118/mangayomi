@@ -1,5 +1,5 @@
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
-import 'package:makoto/makoto.dart';
+import 'package:shiori/shiori.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -54,7 +54,7 @@ class UpscaleStatusGlitch extends ConsumerWidget {
         if (!showLabel && !dots && current == null) {
           return const SizedBox.shrink();
         }
-        return MakotoStatusPill(
+        return ShioriStatusPill(
           children: [
             if (current != null)
               Semantics(
@@ -64,7 +64,7 @@ class UpscaleStatusGlitch extends ConsumerWidget {
                   UpscaleStageGlitch.failed => ko ? '실패' : 'Failed',
                   UpscaleStageGlitch.waiting => ko ? '대기 중' : 'Waiting',
                 },
-                child: MakotoStatusDot(
+                child: ShioriStatusDot(
                   upscaleStageColorGlitch(current),
                   key: const ValueKey('upscale-current-stage'),
                 ),
@@ -74,7 +74,7 @@ class UpscaleStatusGlitch extends ConsumerWidget {
                 label: ko
                     ? '업스케일 ${stages.length}개 중 ${stages.where((s) => s == UpscaleStageGlitch.ready).length}개 완료'
                     : '${stages.where((s) => s == UpscaleStageGlitch.ready).length} of ${stages.length} upscaled',
-                child: MakotoStatusDots([
+                child: ShioriStatusDots([
                   for (final stage in stages) upscaleStageColorGlitch(stage),
                 ]),
               ),
