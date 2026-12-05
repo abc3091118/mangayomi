@@ -29,12 +29,10 @@ void main() {
       final models = searchSettings(
         ko ? '모델 설정' : 'Model settings',
         l10n,
-      ).single;
+      ).first;
+      expect(models.title(l10n), ko ? '모델 설정' : 'Model settings');
       expect(models.route, '/glitchModels');
-      expect(
-        models.section(l10n),
-        contains(ko ? '업스케일 › 만화' : 'Upscale › Manga'),
-      );
+      expect(models.section(l10n), contains(ko ? '모델 설정' : 'Model settings'));
       expect(
         searchSettings(ko ? '오버레이 통계' : 'Overlay stats', l10n).single.extra,
         'player',

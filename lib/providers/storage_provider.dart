@@ -346,7 +346,7 @@ class StorageProvider {
       ],
       directory: dir!.path,
       name: "mangayomiDb",
-      maxSizeMiB: isarMaxSizeMiBGlitch, // GLITCH
+      maxSizeMiB: isarMaxSizeMiBGlitch(dir.path), // GLITCH
       compactOnLaunch: isarCompactConditionGlitch,
       inspector: inspector,
     );

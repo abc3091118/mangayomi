@@ -71,9 +71,15 @@ Future<DownloadTranslateRequestGlitch?> downloadTranslateRequestGlitch(
           pageTranslateOverrideProviderGlitch(manga.id!).future,
         ) ??
         await container.read(pageTranslateProviderGlitch.future);
-    if (!setting.enabled || !setting.useAssistant) {
+    if (!setting.enabled ||
+        !setting.useAssistant ||
+        !PageTranslateSettingGlitch.isAssistant(setting.ocr)) {
       return skip(
-        'overlay translation ${setting.enabled ? 'not on assistant' : 'off'}',
+        !setting.enabled
+            ? 'overlay translation off'
+            : !setting.useAssistant
+            ? 'translator not the assistant'
+            : 'text recognition not on the assistant',
       );
     }
     final source = setting.resolvedSource(manga.lang);

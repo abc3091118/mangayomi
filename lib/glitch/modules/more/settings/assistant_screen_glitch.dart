@@ -4,7 +4,6 @@ import 'package:mangayomi/utils/platform_utils.dart';
 import 'assistant_admin_screen_glitch.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:mangayomi/glitch/modules/reader_common/novel_translation_cache_tile_glitch.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/remote_upscale_glitch.dart';
@@ -50,10 +49,6 @@ class GlitchAssistantScreen extends StatelessWidget {
             ShioriSettingsGroup(
               title: ko ? '업스케일' : 'Upscale',
               children: const [RemoteUpscaleModelTilesGlitch()],
-            ),
-            ShioriSettingsGroup(
-              title: ko ? '번역' : 'Translation',
-              children: const [NovelTranslationCacheTileGlitch()],
             ),
           ],
         ),

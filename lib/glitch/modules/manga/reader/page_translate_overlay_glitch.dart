@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,23 +93,40 @@ class _PageTranslateOverlayGlitchState
         '$source|$target|$crop|$ocr|$translator|${widget.data.hashCode}';
     if (_requested == key) return;
     _cancel();
+    var held = true;
+    void drop() {
+      if (!held) return;
+      held = false;
+      translateForegroundGlitch.value--;
+    }
+
+    final cancellation = _cancellation = GlitchRequestCancellation()
+      ..listen(drop);
     translateForegroundGlitch.value++;
     try {
-      await _translate(key, source, target, crop, ocr, translator);
+      await _translate(
+        key,
+        cancellation,
+        source,
+        target,
+        crop,
+        ocr,
+        translator,
+      );
     } finally {
-      translateForegroundGlitch.value--;
+      drop();
     }
   }
 
   Future<void> _translate(
     String key,
+    GlitchRequestCancellation cancellation,
     String source,
     String target,
     bool crop,
     String ocr,
     String translator,
   ) async {
-    final cancellation = _cancellation = GlitchRequestCancellation();
     _blocks = null;
     _requested = key;
     final data = widget.data;
@@ -223,10 +241,16 @@ class _PageTranslateOverlayGlitchState
             ko
                 ? '글자 영역에서 문자를 읽지 못했습니다.'
                 : 'No text was recognized in the detected regions.',
+          PlatformException(code: 'load') =>
+            ko
+                ? '기기 글자 인식 모델을 불러오지 못했습니다.'
+                : 'The device text recognition model could not be loaded.',
           _ => '$error',
         };
         toastError(
-          '${ko ? '오버레이 번역 실패' : 'Overlay translation failed'}: $message',
+          error,
+          message:
+              '${ko ? '오버레이 번역 실패' : 'Overlay translation failed'}: $message',
           source: 'translate',
         );
       }

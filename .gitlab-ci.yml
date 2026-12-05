@@ -22,6 +22,15 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
     - if: '$CI_COMMIT_BRANCH == "glitch" && $CI_COMMIT_TITLE =~ /^chore\(glitch\): release /'
 
+.shell-tools: &shell-tools
+  FLUTTER_HOME: "$CI_BUILDS_DIR/mangayomi-glitch-tools/flutter"
+  PUB_CACHE: "$CI_BUILDS_DIR/mangayomi-glitch-tools/pub-cache"
+  CARGO_HOME: "$CI_BUILDS_DIR/mangayomi-glitch-tools/cargo"
+  RUSTUP_HOME: "$CI_BUILDS_DIR/mangayomi-glitch-tools/rustup"
+  GRADLE_USER_HOME: "$CI_BUILDS_DIR/mangayomi-glitch-tools/gradle"
+  JDK_DIR: "$CI_BUILDS_DIR/mangayomi-glitch-tools/jdk"
+  ANDROID_HOME: "$CI_BUILDS_DIR/mangayomi-glitch-tools/android-sdk"
+
 .setup_flutter:
   script:
     - apt-get update -qq && apt-get install -y -qq git curl xz-utils clang cmake ninja-build pkg-config python3 jq libgtk-3-dev liblzma-dev libgl1 > /dev/null
@@ -34,7 +43,7 @@ workflow:
         echo "Installing Flutter $FLUTTER_VERSION"
         rm -rf "$FLUTTER_HOME" "$CI_PROJECT_DIR/flutter"
         curl -sSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" | tar -xJ -C "$CI_PROJECT_DIR"
-        mv "$CI_PROJECT_DIR/flutter" "$FLUTTER_HOME"
+        mkdir -p "$(dirname "$FLUTTER_HOME")" && mv "$CI_PROJECT_DIR/flutter" "$FLUTTER_HOME"
       fi
     - export PATH="$FLUTTER_HOME/bin:$PATH"
     - export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="*"
@@ -87,6 +96,9 @@ apple-native-check:
   stage: test
   tags: [macos]
   resource_group: macos-shell-runner
+  variables:
+    <<: *shell-tools
+    GIT_CLEAN_FLAGS: -ffdx -e .dart_tool -e .gems
   script:
     - bash tool/check_ios_downloads_glitch.sh
     - bash tool/check_apple_image_decoder_glitch.sh
@@ -198,7 +210,7 @@ pages:
 
 .setup_jdk_linux:
   script:
-    - export JDK_DIR="$CI_PROJECT_DIR/.jdk"
+    - export JDK_DIR="${JDK_DIR:-$CI_PROJECT_DIR/.jdk}"
     - |
       if [ ! -x "$JDK_DIR/bin/javac" ]; then
         echo "Installing Temurin JDK 21 (Linux x64)"
@@ -213,7 +225,7 @@ pages:
 
 .setup_android_sdk_linux:
   script:
-    - export ANDROID_HOME="$CI_PROJECT_DIR/.android-sdk" ANDROID_SDK_ROOT="$CI_PROJECT_DIR/.android-sdk"
+    - export ANDROID_HOME="${ANDROID_HOME:-$CI_PROJECT_DIR/.android-sdk}" ANDROID_SDK_ROOT="$ANDROID_HOME"
     - |
       if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
         echo "Installing Android commandline-tools"
@@ -248,7 +260,7 @@ pages:
         rm -rf "$FLUTTER_HOME" "$CI_PROJECT_DIR/flutter"
         curl -sSL -o /tmp/flutter_macos.zip "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_${FLUTTER_VERSION}-stable.zip"
         unzip -q /tmp/flutter_macos.zip -d "$CI_PROJECT_DIR" && rm -f /tmp/flutter_macos.zip
-        mv "$CI_PROJECT_DIR/flutter" "$FLUTTER_HOME"
+        mkdir -p "$(dirname "$FLUTTER_HOME")" && mv "$CI_PROJECT_DIR/flutter" "$FLUTTER_HOME"
       fi
     - export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="*"
     - test "$(command -v flutter)" = "$FLUTTER_HOME/bin/flutter" # GLITCH
@@ -261,7 +273,7 @@ pages:
 
 .setup_jdk_mac:
   script:
-    - export JDK_DIR="$CI_PROJECT_DIR/.jdk"
+    - export JDK_DIR="${JDK_DIR:-$CI_PROJECT_DIR/.jdk}"
     - |
       if [ ! -x "$JDK_DIR/Contents/Home/bin/javac" ]; then
         echo "Installing Temurin JDK 21 (macOS arm64)"
@@ -277,7 +289,7 @@ pages:
 
 .setup_android_sdk_mac:
   script:
-    - export ANDROID_HOME="$CI_PROJECT_DIR/.android-sdk" ANDROID_SDK_ROOT="$CI_PROJECT_DIR/.android-sdk"
+    - export ANDROID_HOME="${ANDROID_HOME:-$CI_PROJECT_DIR/.android-sdk}" ANDROID_SDK_ROOT="$ANDROID_HOME"
     - |
       if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
         echo "Installing Android commandline-tools"
@@ -309,7 +321,7 @@ pages:
     - mkdir -p "$CARGO_TARGET_DIR"
     - |
       SIZE=$(du -sm "$CARGO_TARGET_DIR" | cut -f1)
-      if [ -n "$CLEAN_CARGO_TARGET" ] || [ "$SIZE" -gt 20480 ]; then rm -rf "$CARGO_TARGET_DIR"; SIZE=0; fi
+      if [ -n "$CLEAN_BUILD" ] || [ "$SIZE" -gt 20480 ]; then rm -rf "$CARGO_TARGET_DIR"; SIZE=0; fi
       echo "cargo target cache $CARGO_TARGET_DIR: $SIZE MB"
 
 build-macos:
@@ -318,20 +330,9 @@ build-macos:
   tags: [macos]
   resource_group: macos-shell-runner
   timeout: 2h
-  cache:
-    - key: flutter-$FLUTTER_VERSION-macos
-      paths:
-        - .flutter/
-      when: always
-    - key: rust-macos
-      paths:
-        - .cargo/
-        - .rustup/
-      when: always
-    - key: cocoapods-macos
-      paths:
-        - .gems/
-      when: always
+  variables:
+    <<: *shell-tools
+    GIT_CLEAN_FLAGS: -ffdx -e .dart_tool -e .gems
   script:
     - !reference [.release-ref, script]
     - !reference [.setup_mac, script]
@@ -354,24 +355,9 @@ build-ios:
   tags: [macos]
   resource_group: macos-shell-runner
   timeout: 2h
-  cache:
-    - key: flutter-$FLUTTER_VERSION-macos
-      paths:
-        - .flutter/
-      when: always
-    - key: rust-macos
-      paths:
-        - .cargo/
-        - .rustup/
-      when: always
-    - key: cocoapods-macos
-      paths:
-        - .gems/
-      when: always
-    - key: jdk21-macos
-      paths:
-        - .jdk/
-      when: always
+  variables:
+    <<: *shell-tools
+    GIT_CLEAN_FLAGS: -ffdx -e .dart_tool -e .gems
   script:
     - !reference [.release-ref, script]
     - !reference [.setup_mac, script]
@@ -402,26 +388,8 @@ build-android-macos:
   variables:
     TARGET_PLATFORM: android-arm,android-arm64
     GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx4g\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.workers.max=4"
-  cache:
-    - key: flutter-$FLUTTER_VERSION-macos
-      paths:
-        - .flutter/
-      when: always
-    - key: rust-macos
-      paths:
-        - .cargo/
-        - .rustup/
-      when: always
-    - key: android-tools-macos
-      paths:
-        - .jdk/
-        - .android-sdk/
-      when: always
-    - key: gradle-macos
-      paths:
-        - .gradle/caches/
-        - .gradle/wrapper/
-      when: always
+    <<: *shell-tools
+    GIT_CLEAN_FLAGS: -ffdx -e .dart_tool -e .gems
   script:
     - !reference [.release-ref, script]
     - !reference [.setup_mac, script]
@@ -451,31 +419,9 @@ build-android:
   timeout: 3h
   variables:
     TARGET_PLATFORM: android-arm,android-arm64
-    CARGO_BUILD_JOBS: "1"
-    CMAKE_BUILD_PARALLEL_LEVEL: "1"
-    GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g\ -XX:MaxMetaspaceSize=512m -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false -Dkotlin.daemon.jvm.options=-Xmx512m"
-  cache:
-    - key: flutter-$FLUTTER_VERSION-linux-amd64
-      paths:
-        - .flutter/
-      when: always
-    - key: rust-linux-amd64
-      paths:
-        - .cargo/
-        - .rustup/
-      when: always
-    - key: android-tools-linux-amd64
-      paths:
-        - .jdk/
-        - .android-sdk/
-      when: always
-    - key: gradle-linux-amd64
-      paths:
-        - .gradle/caches/
-        - .gradle/wrapper/
-        - .dart_tool/upscale_gpu_glitch/
-        - .dart_tool/build_dependencies_glitch/
-      when: always
+    GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx4g\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.workers.max=4"
+    <<: *shell-tools
+    GIT_CLEAN_FLAGS: -ffdx -e .dart_tool
   script:
     - uname -m && id && nproc && free -g | head -2
     - |
@@ -521,15 +467,9 @@ build-windows:
     CARGOKIT_VERBOSE: '1' # GLITCH
     FLUTTER_HOME: 'C:\flutter-ci\flutter'
     PUB_CACHE: 'C:\flutter-ci\pub-cache'
-    GIT_CLEAN_FLAGS: -ffdx -e .flutter-unzip -e .flutter -e .cargo -e .rustup
-  cache:
-    - key: rust-windows
-      paths:
-        - .cargo/
-        - .rustup/
-        - .dart_tool/upscale_gpu_glitch/
-        - .dart_tool/build_dependencies_glitch/
-      when: always
+    GIT_CLEAN_FLAGS: -ffdx -e .flutter-unzip -e .flutter -e .cargo -e .rustup -e .dart_tool -e build
+    CMAKE_BUILD_PARALLEL_LEVEL: '4'
+    CL: /MP
   script:
     - $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"
     - $REF = if ($env:CI_COMMIT_TAG) { $env:CI_COMMIT_TAG } else { $env:CI_COMMIT_SHORT_SHA }
@@ -619,9 +559,10 @@ build-windows:
     - python tool/download_build_dependency_glitch.py windows
     - |
       $env:CARGO_TARGET_DIR = "$env:CI_BUILDS_DIR\mangayomi-glitch-cargo-target"
-      $size = if (Test-Path $env:CARGO_TARGET_DIR) { [int]((Get-ChildItem $env:CARGO_TARGET_DIR -Recurse -File -Force | Measure-Object Length -Sum).Sum / 1MB) } else { 0 }
-      if ($env:CLEAN_CARGO_TARGET -or $size -gt 20480) { cmd /c rmdir /s /q "$env:CARGO_TARGET_DIR"; $size = 0 }
-      Write-Host "cargo target cache ${env:CARGO_TARGET_DIR}: $size MB"
+      $size = [int]((Get-ChildItem $env:CARGO_TARGET_DIR, build -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB)
+      if ($env:CLEAN_BUILD -or $size -gt 20480) { foreach ($d in $env:CARGO_TARGET_DIR, "build") { if (Test-Path $d) { cmd /c rmdir /s /q $d } }; $size = 0 }
+      if (Test-Path build\windows\x64\runner\Release) { cmd /c rmdir /s /q build\windows\x64\runner\Release }
+      Write-Host "cargo target + build cache ${env:CARGO_TARGET_DIR}: $size MB"
     - |
       cmd /c "flutter build windows --release -v > windows-build-glitch.log 2>&1"
       $buildResult = $LASTEXITCODE

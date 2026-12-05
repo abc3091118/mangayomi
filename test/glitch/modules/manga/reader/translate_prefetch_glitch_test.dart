@@ -74,6 +74,111 @@ void main() {
     expect(translateQueueStatusGlitch.value, isEmpty);
   });
 
+  test(
+    'turning the page keeps the stages of pages still in the window',
+    () async {
+      final calls = <String>[];
+      final queue = TranslatePrefetchGlitch(
+        translate:
+            (
+              path, {
+              required source,
+              required target,
+              String ocr = '',
+              String translator = '',
+              String? series,
+              String? chapter,
+              int? page,
+              ValueChanged<String>? onStage,
+              GlitchRequestCancellation? cancellation,
+            }) async {
+              calls.add(path);
+              return const [];
+            },
+      );
+      addTearDown(queue.reset);
+      final seen = <List<TranslateStageGlitch>>[];
+      void record() => seen.add(translateQueueStatusGlitch.value);
+      translateQueueStatusGlitch.addListener(record);
+      addTearDown(() => translateQueueStatusGlitch.removeListener(record));
+      Future<void> settle() async {
+        for (var i = 0; i < 4; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+
+      queue.configure(
+        amount: 2,
+        setting: setting,
+        locale: const Locale('ko'),
+        start: 0,
+      );
+      for (final i in [1, 2]) {
+        queue.maybeAdd(index: i, startIdx: 0, path: '/p$i', page: page(i));
+      }
+      await settle();
+      expect(calls, ['/p1', '/p2']);
+      expect(translateQueueStatusGlitch.value, [
+        TranslateStageGlitch.ready,
+        TranslateStageGlitch.ready,
+      ]);
+
+      seen.clear();
+      queue.configure(
+        amount: 2,
+        setting: setting,
+        locale: const Locale('ko'),
+        start: 1,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(seen, [
+        [TranslateStageGlitch.ready],
+      ], reason: 'page 2 stays done before its path is resolved again');
+      for (final i in [2, 3]) {
+        queue.maybeAdd(index: i, startIdx: 1, path: '/p$i', page: page(i));
+      }
+      await settle();
+      expect(calls, ['/p1', '/p2', '/p3'], reason: 'page 2 is not redone');
+      expect(translateQueueStatusGlitch.value, [
+        TranslateStageGlitch.ready,
+        TranslateStageGlitch.ready,
+      ]);
+      expect(
+        seen.where((s) => s.isNotEmpty).map((s) => s.first),
+        everyElement(TranslateStageGlitch.ready),
+        reason: 'the done dot never shows waiting',
+      );
+
+      queue.configure(
+        amount: 2,
+        setting: setting,
+        locale: const Locale('ko'),
+        start: 0,
+      );
+      queue.maybeAdd(index: 1, startIdx: 0, path: '/p1', page: page(1));
+      await settle();
+      expect(calls, [
+        '/p1',
+        '/p2',
+        '/p3',
+        '/p1',
+      ], reason: 'going back redoes 1');
+      expect(translateQueueStatusGlitch.value, [
+        TranslateStageGlitch.ready,
+        TranslateStageGlitch.ready,
+      ]);
+
+      queue.configure(
+        amount: 2,
+        setting: setting,
+        locale: const Locale('en'),
+        start: 0,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(translateQueueStatusGlitch.value, isEmpty);
+    },
+  );
+
   test('ahead pages wait while a visible page is being translated', () async {
     final calls = <String>[];
     final gates = <String, Completer<void>>{};

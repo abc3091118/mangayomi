@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'model_catalog_glitch.dart';
@@ -166,6 +168,7 @@ class UpscaleModelStoreGlitch extends ChangeNotifier {
     progress[mode] = 0;
     _changed();
     IOSink? sink;
+    var stage = 'download';
     try {
       final request = await client.getUrl(
         Uri.parse('$baseUrl/$_bundlePlatform-$mode.zip'),
@@ -195,11 +198,13 @@ class UpscaleModelStoreGlitch extends ChangeNotifier {
       }
       await sink.close();
       sink = null;
+      stage = 'verify';
       if (size != metadata['size'] ||
           (await sha256.bind(file.openRead()).first).toString() !=
               metadata['sha256']) {
         throw const FormatException('Model checksum');
       }
+      stage = 'extract';
       if (await staged.exists()) await staged.delete(recursive: true);
       await compute(extractUpscaleModelGlitch, (
         file.path,
@@ -207,12 +212,19 @@ class UpscaleModelStoreGlitch extends ChangeNotifier {
         metadata,
       ));
       if (_cancelled.contains(mode)) throw StateError('Cancelled');
+      stage = 'install';
       if (await target.exists()) await target.delete(recursive: true);
       await staged.rename(target.path);
       _verified.remove(mode);
       installedModes.add(mode);
-    } catch (_) {
-      if (!_cancelled.contains(mode)) rethrow;
+      AppLogger.log('Model $_bundlePlatform-$mode installed');
+    } catch (error) {
+      if (_cancelled.contains(mode)) return;
+      AppLogger.log(
+        'Model $_bundlePlatform-$mode $stage failed: $error',
+        logLevel: LogLevel.error,
+      );
+      rethrow;
     } finally {
       try {
         await sink?.close();
@@ -280,8 +292,7 @@ bool verifyUpscaleModelGlitch((String, Map<String, dynamic>) request) {
         return false;
       }
       if (file.lengthSync() != entry.value['size'] ||
-          sha256.convert(file.readAsBytesSync()).toString() !=
-              entry.value['sha256']) {
+          _sha256FileSync(file) != entry.value['sha256']) {
         return false;
       }
     } on FileSystemException {
@@ -291,32 +302,62 @@ bool verifyUpscaleModelGlitch((String, Map<String, dynamic>) request) {
   return true;
 }
 
+String _sha256FileSync(File file) {
+  final digest = AccumulatorSink<Digest>();
+  final input = sha256.startChunkedConversion(digest);
+  final handle = file.openSync();
+  try {
+    final buffer = Uint8List(1 << 20);
+    for (
+      var n = handle.readIntoSync(buffer);
+      n > 0;
+      n = handle.readIntoSync(buffer)
+    ) {
+      input.add(Uint8List.sublistView(buffer, 0, n));
+    }
+  } finally {
+    handle.closeSync();
+  }
+  input.close();
+  return digest.events.single.toString();
+}
+
 void extractUpscaleModelGlitch((String, String, Map<String, dynamic>) request) {
   final (zip, directory, spec) = request;
   final expected = spec['files'] as Map;
   final seen = <String>{};
-  final archive = ZipDecoder().decodeBytes(File(zip).readAsBytesSync());
-  for (final entry in archive.files) {
-    if (!entry.isFile ||
-        entry.isSymbolicLink ||
-        !expected.containsKey(entry.name) ||
-        !seen.add(entry.name) ||
-        entry.name.split('/').any((p) => p == '..' || p.isEmpty) ||
-        entry.name.contains('\\') ||
-        entry.name.contains(':')) {
-      throw const FormatException('Invalid model archive');
+  final input = InputFileStream(zip);
+  try {
+    final archive = ZipDecoder().decodeStream(input);
+    for (final entry in archive.files) {
+      if (!entry.isFile ||
+          entry.isSymbolicLink ||
+          !expected.containsKey(entry.name) ||
+          !seen.add(entry.name) ||
+          entry.name.split('/').any((p) => p == '..' || p.isEmpty) ||
+          entry.name.contains('\\') ||
+          entry.name.contains(':')) {
+        throw const FormatException('Invalid model archive');
+      }
+      final metadata = expected[entry.name];
+      if (entry.size != metadata['size']) {
+        throw const FormatException('Model file size');
+      }
+      final file = File('$directory/${entry.name}');
+      file.parent.createSync(recursive: true);
+      final output = OutputFileStream(file.path);
+      try {
+        entry.writeContent(output);
+      } finally {
+        output.closeSync();
+      }
+      if (file.lengthSync() != metadata['size'] ||
+          _sha256FileSync(file) != metadata['sha256']) {
+        throw const FormatException('Model file checksum');
+      }
     }
-    final metadata = expected[entry.name];
-    if (entry.size != metadata['size']) {
-      throw const FormatException('Model file size');
-    }
-    final bytes = entry.content;
-    if (sha256.convert(bytes).toString() != metadata['sha256']) {
-      throw const FormatException('Model file checksum');
-    }
-    final file = File('$directory/${entry.name}');
-    file.parent.createSync(recursive: true);
-    file.writeAsBytesSync(bytes, flush: true);
+  } finally {
+    input.closeSync();
   }
   if (seen.length != expected.length) {
     throw const FormatException('Incomplete model archive');

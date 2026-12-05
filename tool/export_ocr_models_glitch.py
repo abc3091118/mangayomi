@@ -4,6 +4,7 @@ usage: export_ocr_models_glitch.py <work dir> [--skip-convert]
   work/apple-20.zip   det.mlmodelc + nova_prefill.mlmodelc + nova_decode.mlmodelc (fp16, fixed shapes)
   work/desktop-20.zip det.onnx + nova_prefill.onnx + nova_decode.onnx (fp16 weights, float32 I/O, fixed shapes)
   work/catalog.json   entries for lib/glitch/services/upscale/model_catalog_glitch.dart
+  work/converted/nova_*.mlpackage  specification without weights, copied to assets/ocr_spec_glitch for on-device compilation
 
 Requires: python 3.12, torch, transformers, coremltools>=9, onnx, onnxruntime, onnx2torch, huggingface_hub, xcrun (macOS).
 Fixed shapes: 256 patches, 128 vision tokens, 256 KV slots (see lib/glitch/services/translate/device_ocr_glitch.dart).
@@ -235,7 +236,7 @@ def convert(work):
         compiled = out / f"{name}.mlmodelc"
         shutil.rmtree(compiled, ignore_errors=True)
         subprocess.run(["xcrun", "coremlcompiler", "compile", str(out / f"{name}.mlpackage"), str(out)], check=True)
-        shutil.rmtree(out / f"{name}.mlpackage")
+        shutil.rmtree(out / f"{name}.mlpackage" / "Data" / "com.apple.CoreML" / "weights")
     return out
 
 

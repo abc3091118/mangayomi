@@ -5,11 +5,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
 import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/novel_translation_runtime_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
@@ -246,6 +248,27 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
         expect(runtime.remaining, 0);
+        await clearDownloadTranslationsGlitch();
+        expect(markers.existsSync(), isFalse);
+        expect(
+          (jsonDecode(await baseline.readAsString()) as List).cast<int>(),
+          unorderedEquals([3, 4]),
+        );
+        await container
+            .read(pageTranslateOverrideProviderGlitch(7).notifier)
+            .set(
+              const PageTranslateSettingGlitch(
+                enabled: true,
+                ocr: 'assistant:nova',
+                target: 'en',
+              ),
+            );
+        await Future<void>.delayed(const Duration(seconds: 4));
+        expect(
+          requests,
+          2,
+          reason: 'a cache reset does not send downloaded chapters again',
+        );
       } finally {
         container.dispose();
         readingSessionActiveGlitch = false;
@@ -261,4 +284,224 @@ void main() {
       }
     },
   );
+
+  test('a second 429 from the AI API pauses the whole runner while the reader '
+      'still translates', () async {
+    final directory = await Directory.systemTemp.createTemp('translate-pause');
+    final oldPaths = PathProviderPlatform.instance;
+    final oldHttp = HttpOverrides.current;
+    final oldSettingFile = PageTranslateSettingGlitch.file;
+    final endpoints = {...aiApiEndpointsGlitch};
+    PathProviderPlatform.instance = _Paths(directory.path);
+    HttpOverrides.global = null;
+    PageTranslateSettingGlitch.file = () async =>
+        File('${directory.path}/setting');
+    const channel = MethodChannel('glitch/page_translate');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          final name = (call.arguments['source'] as String).split('/').last;
+          return [
+            {
+              'x': .1,
+              'y': .1,
+              'w': .2,
+              'h': .1,
+              'text': 'p${RegExp(r'\d+').firstMatch(name)!.group(0)}',
+            },
+          ];
+        });
+    final database = await Isar.open(
+      [
+        MangaSchema,
+        ChapterSchema,
+        DownloadSchema,
+        SettingsSchema,
+        SourceSchema,
+      ],
+      directory: directory.path,
+      name: 'translate-pause',
+    );
+    db.isar = database;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final requests = <DateTime>[];
+    server.listen((request) async {
+      final body = jsonDecode(await utf8.decoder.bind(request).join());
+      requests.add(DateTime.now());
+      final response = request.response;
+      if (requests.length <= 2) {
+        response.statusCode = 429;
+        response.headers.set('retry-after', '1');
+        response.write('{"error":"rate"}');
+      } else {
+        final texts = [
+          for (final m in RegExp(
+            r'"text":"(p\d+)"',
+          ).allMatches(body['input'][1]['content'] as String))
+            m.group(1)!,
+        ];
+        response.write(
+          jsonEncode({
+            'status': 'completed',
+            'output': [
+              {
+                'type': 'message',
+                'content': [
+                  {
+                    'type': 'output_text',
+                    'text': jsonEncode({
+                      'segments': [
+                        for (var i = 0; i < texts.length; i++)
+                          {'id': i, 'text': 't-${texts[i]}'},
+                      ],
+                    }),
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+      }
+      await response.close();
+    });
+    aiApiEndpointsGlitch['openai'] = Uri.parse(
+      'http://127.0.0.1:${server.port}/v1/',
+    );
+    aiApiPresetKeyGlitch('openai', 'sk-test');
+    await aiApiSettingGlitch.load();
+    final container = ProviderContainer(
+      overrides: [
+        downloadTranslateSettingProviderGlitch.overrideWith(_Enabled.new),
+        downloadTranslateRunnerProviderGlitch.overrideWith((ref) {
+          final runner = DownloadTranslateGlitch(
+            ref,
+            runtime: _Runtime(),
+            pauseFloor: const Duration(seconds: 2),
+          )..start();
+          ref.onDispose(runner.dispose);
+          return runner;
+        }),
+      ],
+    );
+    try {
+      await const PageTranslateSettingGlitch(
+        enabled: true,
+        translator: 'openai',
+        target: 'ko',
+      ).save();
+      final manga = Manga.fromJson({
+        'id': 7,
+        'favorite': true,
+        'name': 'Work',
+        'source': 'Src',
+        'lang': 'ja',
+        'status': 0,
+        'itemType': 0,
+      });
+      final chapters = [
+        for (final id in [3, 4])
+          Chapter(id: id, mangaId: 7, name: 'Ch $id')..manga.value = manga,
+      ];
+      database.writeTxnSync(() {
+        database.settings.putSync(Settings(id: 227));
+        database.mangas.putSync(manga);
+        for (final chapter in chapters) {
+          database.chapters.putSync(chapter);
+          chapter.manga.saveSync();
+        }
+      });
+      final folder = (await StorageProvider().getMangaMainDirectory(
+        chapters.first,
+      ))!;
+      await folder.create(recursive: true);
+      for (final chapter in chapters) {
+        await File('${folder.path}/${chapter.name}.cbz').writeAsBytes(
+          ZipEncoder().encode(
+            Archive()
+              ..addFile(
+                ArchiveFile('000.jpg', 4, [0xFF, 0xD8, 0xFF, chapter.id!]),
+              )
+              ..addFile(
+                ArchiveFile('001.jpg', 4, [0xFF, 0xD8, 0xFE, chapter.id!]),
+              ),
+          ),
+        );
+      }
+      final baseline = File(
+        '${directory.path}/glitch_translate/downloads_baseline.json',
+      );
+      await baseline.parent.create(recursive: true);
+      await baseline.writeAsString('[]');
+      for (final chapter in chapters) {
+        await downloadRepository.enqueue(chapter);
+      }
+      await container.read(downloadTranslateSettingProviderGlitch.future);
+      container.read(downloadTranslateRunnerProviderGlitch);
+      for (final chapter in chapters) {
+        await const DownloadStoreGlitch().complete(
+          chapter.id!,
+          downloadRepository.getById(chapter.id!)!.generation,
+        );
+      }
+      for (var i = 0; i < 400 && requests.length < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      expect(requests, hasLength(2), reason: 'one retry after the first 429');
+      final paused = DateTime.now();
+      for (
+        var i = 0;
+        i < 400 &&
+            downloadTranslateStatesGlitch.value[3]?.state !=
+                DownloadTranslateStateGlitch.failed;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      expect(
+        downloadTranslateStatesGlitch.value[3]?.state,
+        DownloadTranslateStateGlitch.failed,
+      );
+      final reader = File('${directory.path}/reader-p9.jpg')
+        ..writeAsBytesSync([0xFF, 0xD8, 0xFF, 9]);
+      final shown = await translatePageGlitch(
+        reader.path,
+        source: 'ja',
+        target: 'ko',
+        translator: 'openai',
+      );
+      expect([for (final b in shown) b.target], ['t-p9']);
+      expect(requests, hasLength(3), reason: 'the reader is not paused');
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(requests, hasLength(3), reason: 'the runner waits out the pause');
+      final markers = Directory(
+        '${directory.path}/glitch_translate/chapters-v2',
+      );
+      for (
+        var i = 0;
+        i < 400 && (!markers.existsSync() || markers.listSync().length < 2);
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      expect(markers.listSync(), hasLength(2));
+      expect(
+        requests[3].difference(paused),
+        greaterThanOrEqualTo(const Duration(seconds: 2)),
+        reason: 'the first runner request after the pause honours the floor',
+      );
+      expect(requests, hasLength(7));
+      expect(downloadTranslateStatesGlitch.value, isEmpty);
+    } finally {
+      container.dispose();
+      await server.close(force: true);
+      await database.close();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+      aiApiEndpointsGlitch = endpoints;
+      aiApiPresetKeyGlitch(null);
+      PageTranslateSettingGlitch.file = oldSettingFile;
+      PathProviderPlatform.instance = oldPaths;
+      HttpOverrides.global = oldHttp;
+      await directory.delete(recursive: true);
+    }
+  });
 }

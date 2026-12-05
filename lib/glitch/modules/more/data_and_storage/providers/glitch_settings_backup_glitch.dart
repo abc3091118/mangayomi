@@ -22,6 +22,7 @@ const glitchBackupFilesGlitch = [
   'glitch_grid_extent',
   'glitch_neural_engine',
   'glitch_download_translate',
+  'glitch_ocr_preload',
   'glitch_system_bars.json',
   'glitch_player_input.json',
   'glitch_page_turn.json',

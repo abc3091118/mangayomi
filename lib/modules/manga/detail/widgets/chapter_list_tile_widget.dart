@@ -1,5 +1,6 @@
 import 'package:mangayomi/glitch/modules/manga/detail/widgets/chapter_selection_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/detail/widgets/chapter_title_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/manga/detail/widgets/chapter_translate_mark_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/haptics.dart';
 import 'package:flutter/services.dart';
@@ -205,6 +206,10 @@ class ChapterListTileWidget extends ConsumerWidget {
                                     Text(chapter.downloadSize!),
                                   ],
                                 ),
+                              ChapterTranslateMarkGlitch(
+                                chapter: chapter,
+                                manga: manga,
+                              ), // GLITCH
                             ],
                           ),
                         ),

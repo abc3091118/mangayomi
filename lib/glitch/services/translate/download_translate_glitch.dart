@@ -13,6 +13,7 @@ import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
 import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/reader/reading_session_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart'
@@ -72,7 +73,20 @@ Future<void> translateDownloadedChapterGlitch({
     }
     final pages = opened?.pages ?? const <Uint8List? Function()>[];
     final count = archive == null ? downloaded.pageCount : pages.length;
+    final id = chapter.id;
+    void progress(int done) {
+      if (id != null) {
+        downloadTranslateStateGlitch(
+          id,
+          DownloadTranslateStateGlitch.running,
+          done: done,
+          total: count,
+        );
+      }
+    }
+
     for (var i = 0; i < count; i++) {
+      progress(i);
       cancellation?.throwIfCancelled();
       if (allowed != null && !await allowed()) {
         throw const GlitchRequestCancelled();
@@ -109,6 +123,7 @@ Future<void> translateDownloadedChapterGlitch({
         }
       }
     }
+    progress(count);
   } finally {
     try {
       await opened?.close();
@@ -151,6 +166,16 @@ Future<ArchivePagesGlitch> zipPagesGlitch(String path) async {
   }
 }
 
+String downloadTranslationMarkerNameGlitch(
+  int chapterId, {
+  required String source,
+  required String target,
+  required String ocr,
+  required String assistant,
+}) => md5
+    .convert(utf8.encode('$chapterId|$source|$target|$ocr|$assistant'))
+    .toString();
+
 Future<File> downloadTranslationMarkerGlitch(
   int chapterId, {
   required String source,
@@ -159,10 +184,64 @@ Future<File> downloadTranslationMarkerGlitch(
   required String assistant,
 }) async => File(
   '${(await getApplicationSupportDirectory()).path}/glitch_translate/'
-  'chapters-v2/${md5.convert(utf8.encode('$chapterId|$source|$target|$ocr|$assistant'))}',
+  'chapters-v2/${downloadTranslationMarkerNameGlitch(chapterId, source: source, target: target, ocr: ocr, assistant: assistant)}',
 );
 
+enum DownloadTranslateStateGlitch { running, failed }
+
+typedef DownloadTranslateProgressGlitch = ({
+  DownloadTranslateStateGlitch state,
+  int done,
+  int total,
+});
+
+final downloadTranslateStatesGlitch =
+    ValueNotifier<Map<int, DownloadTranslateProgressGlitch>>(const {});
+
+final downloadTranslationMarkedGlitch = ValueNotifier<int>(0);
+
+void downloadTranslateStateGlitch(
+  int chapterId,
+  DownloadTranslateStateGlitch? state, {
+  int? done,
+  int? total,
+}) {
+  final states = {...downloadTranslateStatesGlitch.value};
+  if (state == null) {
+    states.remove(chapterId);
+  } else {
+    final previous = states[chapterId];
+    states[chapterId] = (
+      state: state,
+      done: done ?? previous?.done ?? 0,
+      total: total ?? previous?.total ?? 0,
+    );
+  }
+  downloadTranslateStatesGlitch.value = states;
+}
+
 final _baselineWrites = DbWriteQueue();
+
+Future<File> _translateFileGlitch(String name) async => File(
+  '${(await getApplicationSupportDirectory()).path}/glitch_translate/$name',
+);
+
+Future<void> clearDownloadTranslationsGlitch() async {
+  final baseline = await _translateFileGlitch('downloads_baseline.json');
+  await _baselineWrites.run(() async {
+    if (!await baseline.exists()) return;
+    final downloaded = await downloadRepository.watchDownloaded().first;
+    await writeJsonFileGlitch(
+      baseline,
+      {
+        ...(jsonDecode(await baseline.readAsString()) as List).cast<int>(),
+        ...downloaded.map((row) => row.id).whereType<int>(),
+      }.toList(),
+    );
+  });
+  await clearPageTranslateCacheGlitch();
+  downloadTranslationMarkedGlitch.value++;
+}
 
 Future<Set<int>> downloadTranslationBaselineGlitch(
   File file,
@@ -195,10 +274,15 @@ final downloadTranslateRunnerProviderGlitch =
     });
 
 class DownloadTranslateGlitch {
-  DownloadTranslateGlitch(this.ref, {NovelTranslationRuntimeGlitch? runtime})
-    : _runtime = runtime ?? NovelTranslationRuntimeGlitch();
+  DownloadTranslateGlitch(
+    this.ref, {
+    NovelTranslationRuntimeGlitch? runtime,
+    this.pauseFloor = const Duration(minutes: 5),
+  }) : _runtime = runtime ?? NovelTranslationRuntimeGlitch();
 
   final Ref ref;
+  final Duration pauseFloor;
+  DateTime? _pausedUntil;
   final _done = <int>{};
   final _failedUntil = <int, DateTime>{};
   final NovelTranslationRuntimeGlitch _runtime;
@@ -210,7 +294,7 @@ class DownloadTranslateGlitch {
   StreamSubscription<List<Download>>? _pendingWatch;
   List<Download> _downloads = const [];
   bool _running = false, _dirty = false, _disposed = false;
-  Set<int>? _initialIds, _baselineIds;
+  Set<int>? _initialIds;
   GlitchRequestCancellation? _cancellation;
   StreamSubscription<List<Download>>? _watch;
   Timer? _retry, _debounce;
@@ -253,6 +337,7 @@ class DownloadTranslateGlitch {
 
   void dispose() {
     _disposed = true;
+    downloadTranslateStatesGlitch.value = const {};
     _cancellation?.cancel();
     _retry?.cancel();
     _debounce?.cancel();
@@ -277,6 +362,8 @@ class DownloadTranslateGlitch {
   void _reset() {
     _done.clear();
     _failedUntil.clear();
+    _pausedUntil = null;
+    downloadTranslateStatesGlitch.value = const {};
     _cancellation?.cancel();
     _wake();
   }
@@ -332,10 +419,6 @@ class DownloadTranslateGlitch {
     return override ?? await ref.read(pageTranslateProviderGlitch.future);
   }
 
-  Future<File> _file(String name) async => File(
-    '${(await getApplicationSupportDirectory()).path}/glitch_translate/$name',
-  );
-
   Future<File> _marker(
     int chapterId,
     PageTranslateSettingGlitch setting,
@@ -355,14 +438,15 @@ class DownloadTranslateGlitch {
       while (_dirty && !_disposed) {
         _dirty = false;
         if (_initialIds == null) return;
-        _baselineIds ??= await downloadTranslationBaselineGlitch(
-          await _file('downloads_baseline.json'),
+        if (_pausedUntil?.isAfter(DateTime.now()) ?? false) return;
+        final baselineIds = await downloadTranslationBaselineGlitch(
+          await _translateFileGlitch('downloads_baseline.json'),
           _initialIds!,
         );
         for (final download in List.of(_downloads)) {
           if (_disposed || readingSessionActiveGlitch) return;
           final id = download.id;
-          if (id == null || _baselineIds!.contains(id) || _done.contains(id)) {
+          if (id == null || baselineIds.contains(id) || _done.contains(id)) {
             continue;
           }
           if (_failedUntil[id]?.isAfter(DateTime.now()) == true) continue;
@@ -375,10 +459,15 @@ class DownloadTranslateGlitch {
             continue;
           }
           final setting = await _setting(manga.id);
-          if (setting == null ||
-              !setting.enabled ||
-              setting.translator ==
-                  PageTranslateSettingGlitch.translatorPlatform) {
+          if (setting == null || !setting.enabled) {
+            _done.add(id);
+            continue;
+          }
+          if (setting.translator ==
+              PageTranslateSettingGlitch.translatorPlatform) {
+            AppLogger.log(
+              'Download translate: ${chapter.name}: skipped (translator default)',
+            );
             _done.add(id);
             continue;
           }
@@ -398,6 +487,10 @@ class DownloadTranslateGlitch {
           }
           if (_disposed || readingSessionActiveGlitch) return;
           final cancellation = _cancellation = GlitchRequestCancellation();
+          downloadTranslateStateGlitch(
+            id,
+            DownloadTranslateStateGlitch.running,
+          );
           try {
             await translateDownloadedChapterGlitch(
               chapter: chapter,
@@ -411,15 +504,41 @@ class DownloadTranslateGlitch {
             );
             cancellation.throwIfCancelled();
             await marker.create(recursive: true);
+            downloadTranslationMarkedGlitch.value++;
+            downloadTranslateStateGlitch(id, null);
             _done.add(id);
             _failedUntil.remove(id);
           } on GlitchRequestCancelled {
+            downloadTranslateStateGlitch(id, null);
             if (!_disposed && !readingSessionActiveGlitch) {
               _retry?.cancel();
               _retry = Timer(const Duration(seconds: 10), _wake);
             }
             return;
+          } on AiApiRateLimitedGlitch catch (error) {
+            downloadTranslateStateGlitch(
+              id,
+              DownloadTranslateStateGlitch.failed,
+            );
+            final pause = Duration(
+              seconds: (error.retryAfter ?? pauseFloor).inSeconds.clamp(
+                pauseFloor.inSeconds,
+                1800,
+              ),
+            );
+            _pausedUntil = DateTime.now().add(pause);
+            AppLogger.log(
+              'Download translate: ${chapter.name}: rate limited, paused ${pause.inSeconds}s',
+              logLevel: LogLevel.warning,
+            );
+            _retry?.cancel();
+            _retry = Timer(pause, _wake);
+            return;
           } catch (error) {
+            downloadTranslateStateGlitch(
+              id,
+              DownloadTranslateStateGlitch.failed,
+            );
             AppLogger.log(
               'Download translate: ${chapter.name}: $error',
               logLevel: LogLevel.warning,

@@ -15,6 +15,7 @@ import 'package:mangayomi/glitch/providers/player_input_glitch.dart';
 import 'package:mangayomi/glitch/services/page_turn_glitch.dart';
 import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
+import 'package:mangayomi/glitch/providers/ocr_preload_setting_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_prefetch_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_backup_glitch.dart';
@@ -47,6 +48,7 @@ Future<void> restoreGlitchSettingsGlitch(
     ...ChromeOptionGlitch.stores.values,
     NeuralEngineGlitch.store,
     DownloadTranslateSettingGlitch.store,
+    OcrPreloadSettingGlitch.store,
     AlwaysShowBarsGlitch.store,
     PlayerInputGlitch.store,
     DownloadAheadGlitch.novel,

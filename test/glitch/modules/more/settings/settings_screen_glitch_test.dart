@@ -5,8 +5,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/glitch/modules/anime/video_enhance_glitch.dart';
 import 'package:mangayomi/glitch/modules/anime/video_enhance_tiles_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/neural_engine_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/manga/reader/translate_prefetch_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/model_settings_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/settings_screen_glitch.dart';
+import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
+import 'package:mangayomi/glitch/providers/ocr_preload_setting_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/model_store_glitch.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 
@@ -18,7 +24,73 @@ class _SavedVideo extends VideoModeSettingGlitch<VideoUpscaleModeGlitch> {
   Future<VideoUpscaleModeGlitch> build() async => VideoUpscaleModeGlitch.artcnn;
 }
 
+class _Translate extends PageTranslateNotifierGlitch {
+  @override
+  Future<PageTranslateSettingGlitch> build() async =>
+      const PageTranslateSettingGlitch(enabled: true);
+}
+
+class _Prefetch extends TranslatePrefetchAmountGlitch {
+  @override
+  Future<int> build() async => 2;
+}
+
+class _OcrPreload extends OcrPreloadSettingNotifierGlitch {
+  @override
+  Future<bool> build() async => false;
+}
+
+class _DownloadTranslate extends DownloadTranslateSettingNotifierGlitch {
+  @override
+  Future<bool> build() async => false;
+}
+
 void main() {
+  testWidgets('translation keeps shared rows above the Manga group', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          pageTranslateProviderGlitch.overrideWith(_Translate.new),
+          translatePrefetchAmountProviderGlitch.overrideWith(_Prefetch.new),
+          ocrPreloadSettingProviderGlitch.overrideWith(_OcrPreload.new),
+          downloadTranslateSettingProviderGlitch.overrideWith(
+            _DownloadTranslate.new,
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          home: const GlitchSectionScreenGlitch('translate'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final titles = [
+      'Translator',
+      'AI API',
+      'Source language',
+      'Translation language',
+      'Reset translation cache',
+      'MANGA',
+      'Overlay translation',
+      if (deviceOcrPlatformGlitch) ...[
+        'Text recognition',
+        'Model settings',
+        'Load device text recognition model at startup',
+      ],
+      'Translate ahead',
+      'Translate downloads ahead',
+    ];
+    final tops = [
+      for (final title in titles) tester.getTopLeft(find.text(title)).dy,
+    ];
+    expect(tops, [...tops]..sort(), reason: titles.join(' > '));
+    expect(find.text('Assistant translation'), findsNothing);
+  });
+
   for (final language in ['ko', 'en']) {
     for (final brightness in Brightness.values) {
       testWidgets(
@@ -30,7 +102,7 @@ void main() {
             routes: [
               GoRoute(
                 path: '/',
-                builder: (_, _) => const GlitchSectionScreenGlitch('upscale'),
+                builder: (_, _) => const GlitchSettingsScreen(),
               ),
               GoRoute(
                 path: '/glitchSection',
@@ -67,6 +139,21 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          final models = language == 'ko' ? '모델 설정' : 'Model settings';
+          await tester.tap(find.text(models));
+          await tester.pumpAndSettle();
+          expect(find.byType(ModelSettingsScreenGlitch), findsOneWidget);
+          expect(find.text(models), findsOneWidget);
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+          await tester.scrollUntilVisible(
+            find.byKey(const ValueKey('glitch-section-upscale')),
+            200,
+          );
+          await tester.tap(
+            find.byKey(const ValueKey('glitch-section-upscale')),
+          );
+          await tester.pumpAndSettle();
           expect(find.text(language == 'ko' ? '만화' : 'Manga'), findsOneWidget);
           expect(find.text(language == 'ko' ? '애니' : 'Anime'), findsOneWidget);
           await tester.tap(
@@ -76,7 +163,7 @@ void main() {
           expect(find.byType(VideoUpscaleTilesGlitch), findsOneWidget);
           expect(find.text('ArtCNN'), findsOneWidget);
           expect(find.byType(VideoEnhanceTileGlitch), findsNothing);
-          expect(find.byType(ModelSettingsTileGlitch), findsNothing);
+          expect(find.text(models), findsNothing);
           expect(tester.takeException(), isNull);
           await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
@@ -84,14 +171,9 @@ void main() {
             find.byKey(const ValueKey('glitch-section-upscale-manga')),
           );
           await tester.pumpAndSettle();
-          expect(find.byType(ModelSettingsTileGlitch), findsOneWidget);
+          expect(find.text(models), findsNothing);
+          expect(find.byType(NpuPrepareTileGlitch), findsNothing);
           expect(find.byType(VideoUpscaleTilesGlitch), findsNothing);
-          await tester.tap(find.byType(ModelSettingsTileGlitch));
-          await tester.pumpAndSettle();
-          expect(find.byType(ModelSettingsScreenGlitch), findsOneWidget);
-          await tester.tap(find.byType(BackButton));
-          await tester.pumpAndSettle();
-          expect(find.byType(ModelSettingsTileGlitch), findsOneWidget);
           await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           expect(find.text(language == 'ko' ? '애니' : 'Anime'), findsOneWidget);

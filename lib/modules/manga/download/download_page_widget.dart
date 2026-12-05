@@ -2,7 +2,7 @@ import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/download/tv_download_menu_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/modules/manga/download/novel_translation_status_glitch.dart'; // GLITCH
 import 'package:mangayomi/glitch/repositories/download_status_glitch.dart'; // GLITCH
-import 'package:mangayomi/glitch/modules/manga/download/assistant_translate_request_glitch.dart'; // GLITCH
+import 'package:mangayomi/glitch/modules/manga/download/pretranslate_request_glitch.dart'; // GLITCH
 
 import 'dart:io';
 
@@ -136,7 +136,7 @@ class ChapterPageDownload extends ConsumerWidget {
                       icon: Symbols.send_rounded,
                       onSelected: () => _sendFile(context),
                     ),
-                    ...assistantTranslateMenuItemsGlitch(context, chapter), // GLITCH
+                    ...pretranslateMenuItemsGlitch(context, chapter), // GLITCH
                     ShioriMenuItem(
                       label: l10n.delete,
                       icon: Symbols.delete_rounded,

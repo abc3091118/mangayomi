@@ -3,6 +3,7 @@ import CoreML
 import Foundation
 #if os(iOS)
 import Flutter
+import UIKit
 #else
 import FlutterMacOS
 #endif
@@ -18,8 +19,18 @@ final class PageOcrChannelGlitch {
   private var vCache: MLMultiArray?
   private var pageURL: String?
   private var page: CGImage?
+  #if os(iOS)
+  private var observer: NSObjectProtocol?
+  #endif
 
   func attach(_ messenger: FlutterBinaryMessenger) {
+    startup = Self.vmSnapshot("startup").line
+    #if os(iOS)
+    if let observer { NotificationCenter.default.removeObserver(observer) }
+    observer = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { [self] _ in
+      queue.async { self.unload() }
+    }
+    #endif
     let channel = FlutterMethodChannel(name: "glitch/page_ocr", binaryMessenger: messenger)
     channel.setMethodCallHandler { [self] call, result in
       let args = call.arguments as? [String: Any] ?? [:]
@@ -58,8 +69,7 @@ final class PageOcrChannelGlitch {
     switch method {
     case "load":
       guard let dir = args["dir"] as? String else { throw Failure("args") }
-      try load(dir)
-      return nil
+      return try load(dir)
     case "detect":
       guard let source = args["source"] as? String, let width = args["width"] as? Int, let height = args["height"] as? Int else { throw Failure("args") }
       return try detect(source, width: width, height: height)
@@ -78,26 +88,153 @@ final class PageOcrChannelGlitch {
     }
   }
 
-  private func load(_ dir: String) throws {
-    if directory == dir, detector != nil { return }
-    let configuration = MLModelConfiguration()
-    configuration.computeUnits = .all
-    func open(_ name: String) throws -> MLModel {
-      try MLModel(contentsOf: URL(fileURLWithPath: "\(dir)/\(name).mlmodelc"), configuration: configuration)
+  #if os(iOS)
+  private static var units: [(String, MLComputeUnits)] {
+    if #available(iOS 16, *) { return [("cpuAndNeuralEngine", .cpuAndNeuralEngine), ("cpuOnly", .cpuOnly)] }
+    return [("cpuOnly", .cpuOnly)]
+  }
+  #else
+  private static let units: [(String, MLComputeUnits)] = [("all", .all), ("cpuAndGPU", .cpuAndGPU), ("cpuOnly", .cpuOnly)]
+  #endif
+  private var failure: (dir: String, report: String)?
+
+  private static var specFolder: String? {
+    Bundle.main.path(forResource: FlutterDartProject.lookupKey(forAsset: "assets/ocr_spec_glitch"), ofType: nil)
+  }
+
+  private func open(_ label: String, _ url: URL, into report: inout [String]) -> MLModel? {
+    for (units, computeUnits) in Self.units {
+      let configuration = MLModelConfiguration()
+      configuration.computeUnits = computeUnits
+      let started = Date()
+      do {
+        let model = try MLModel(contentsOf: url, configuration: configuration)
+        report.append("\(label) \(units): ok \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+        return model
+      } catch {
+        report.append("\(label) \(units): \(error) \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+      }
     }
-    detector = try open("det")
-    prefill = try open("nova_prefill")
-    decode = try open("nova_decode")
+    return nil
+  }
+
+  private var startup = ""
+  private var state = "coreml"
+
+  static func vmSnapshot(_ label: String) -> (line: String, jumbo: Bool, gap: UInt64) {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+    _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+    var address: vm_address_t = 0
+    var mapped: UInt64 = 0, regions = 0, largestGap: UInt64 = 0, last: UInt64 = 0
+    var largest: [(UInt64, String)] = []
+    while true {
+      var size: vm_size_t = 0
+      var depth: natural_t = 0
+      var region = vm_region_submap_info_64()
+      var regionCount = mach_msg_type_number_t(MemoryLayout<vm_region_submap_info_64>.size / MemoryLayout<Int32>.size)
+      let result = withUnsafeMutablePointer(to: &region) { $0.withMemoryRebound(to: Int32.self, capacity: Int(regionCount)) { vm_region_recurse_64(mach_task_self_, &address, &size, &depth, $0, &regionCount) } }
+      if result != KERN_SUCCESS { break }
+      largestGap = max(largestGap, UInt64(address) - last)
+      mapped += UInt64(size)
+      regions += 1
+      last = UInt64(address) + UInt64(size)
+      let kind = region.is_submap != 0 ? "submap" : region.external_pager != 0 ? "file" : "anon"
+      largest.append((UInt64(size), "\(UInt64(size) >> 20) MiB@\(String(address >> 20, radix: 16))M \(kind) tag \(region.user_tag) prot \(region.protection)"))
+      if largest.count > 12 {
+        largest.sort { $0.0 > $1.0 }
+        largest.removeLast(largest.count - 6)
+      }
+      address = vm_address_t(last)
+    }
+    largest.sort { $0.0 > $1.0 }
+    var reserve: [String] = []
+    var jumbo = false
+    for mb in [256, 1024, 4096, 16384] {
+      let pointer = mmap(nil, mb << 20, PROT_NONE, MAP_ANON | MAP_PRIVATE, -1, 0)
+      reserve.append("\(mb):\(pointer == MAP_FAILED ? "fail" : "ok")")
+      if pointer != MAP_FAILED {
+        munmap(pointer, mb << 20)
+        if mb == 16384 { jumbo = true }
+      }
+    }
+    let line = "vm \(label): virtual \(info.virtual_size >> 20) MiB, footprint \(info.phys_footprint >> 20) MiB, regions \(regions), mapped \(mapped >> 20) MiB, top \(last >> 20) MiB, largest gap \(largestGap >> 20) MiB; reserve \(reserve.joined(separator: " ")); largest \(largest.prefix(6).map { $0.1 }.joined(separator: " | "))"
+    return (line, jumbo, largestGap >> 20)
+  }
+
+  private func compile(_ spec: URL, weights: URL) throws -> URL {
+    let fm = FileManager.default
+    let package = fm.temporaryDirectory.appendingPathComponent("glitch-ocr-\(UUID().uuidString)/\(spec.lastPathComponent)")
+    try fm.createDirectory(at: package.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try fm.copyItem(at: spec, to: package)
+    let folder = package.appendingPathComponent("Data/com.apple.CoreML/weights")
+    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    try fm.linkItem(at: weights, to: folder.appendingPathComponent("weight.bin"))
+    defer { try? fm.removeItem(at: package.deletingLastPathComponent()) }
+    return try MLModel.compileModel(at: package)
+  }
+
+  private func load(_ dir: String) throws -> String {
+    if directory == dir, detector != nil { return state }
+    if let failure, failure.dir == dir { throw Failure(failure.report) }
+    let fm = FileManager.default
+    let before = Self.vmSnapshot("before load")
+    var report: [String] = []
+    func model(_ name: String) -> MLModel? {
+      let precompiled = URL(fileURLWithPath: "\(dir)/\(name).mlmodelc")
+      let cached = URL(fileURLWithPath: "\(dir)/\(name)-device.mlmodelc")
+      if let model = open(name, precompiled, into: &report) { return model }
+      if fm.fileExists(atPath: cached.path), let model = open("\(name) device", cached, into: &report) { return model }
+      guard let folder = Self.specFolder else { return nil }
+      let spec = URL(fileURLWithPath: "\(folder)/\(name).mlpackage")
+      guard fm.fileExists(atPath: spec.path) else { return nil }
+      do {
+        let compiled = try compile(spec, weights: precompiled.appendingPathComponent("weights/weight.bin"))
+        try? fm.removeItem(at: cached)
+        try fm.moveItem(at: compiled, to: cached)
+      } catch {
+        report.append("\(name) device compile: \(error)")
+        return nil
+      }
+      if let model = open("\(name) device", cached, into: &report) { return model }
+      try? fm.removeItem(at: cached)
+      return nil
+    }
+    let det = model("det"), prefill = model("nova_prefill"), decode = model("nova_decode")
+    guard let det, let prefill, let decode else {
+      let text = (report + [startup, before.line, Self.vmSnapshot("after failure").line]).joined(separator: "\n")
+      failure = (dir, text)
+      throw Failure(text)
+    }
+    detector = det
+    self.prefill = prefill
+    self.decode = decode
     directory = dir
+    state = "coreml jumbo=\(before.jumbo ? "yes" : "no") gap=\(before.gap) MiB"
+    return state
+  }
+
+  private func unload() {
+    detector = nil
+    prefill = nil
+    decode = nil
+    kCache = nil
+    vCache = nil
+    page = nil
+    pageURL = nil
+    directory = nil
   }
 
   private func image(_ source: String) throws -> CGImage {
     if pageURL == source, let page { return page }
     guard let input = CGImageSourceCreateWithURL(URL(fileURLWithPath: source) as CFURL, nil),
-          let decoded = CGImageSourceCreateImageAtIndex(input, 0, [kCGImageSourceShouldCache: false] as CFDictionary) else { throw Failure("decode") }
+          let decoded = CGImageSourceCreateImageAtIndex(input, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
+          let bitmap = UpscaleBitmapGlitch.context(width: decoded.width, height: decoded.height) else { throw Failure("decode") }
+    bitmap.draw(decoded, in: CGRect(x: 0, y: 0, width: decoded.width, height: decoded.height))
+    guard let image = bitmap.makeImage() else { throw Failure("decode") }
     pageURL = source
-    page = decoded
-    return decoded
+    page = image
+    return image
   }
 
   private func draw(_ image: CGImage, rect: CGRect?, width: Int, height: Int) throws -> CGContext {

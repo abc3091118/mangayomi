@@ -1,10 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 
+import 'device_ocr_fake_glitch.dart';
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('naflex target sizes match the Nova reference', () {
     expect(naflexTargetGlitch(40, 300), (th: 96, tw: 672, nh: 6, nw: 42));
     expect(naflexTargetGlitch(300, 40), (th: 672, tw: 96, nh: 42, nw: 6));
@@ -134,4 +140,32 @@ void main() {
     expect(decodeTokensGlitch(bundle, [2, 10, 11, 12, 13, 16002]), 'あ hi');
     expect(jsonEncode(decodeTokensGlitch(bundle, [16001, 3])), '""');
   });
+
+  test(
+    'pages are recognized one at a time and a cancelled wait never starts',
+    () async {
+      final fake = await DeviceOcrFakeGlitch.install();
+      addTearDown(fake.uninstall);
+      fake.gates['p0.png'] = Completer<void>();
+      final first = deviceRecognizePageGlitch('${fake.root.path}/p0.png');
+      final cancellation = GlitchRequestCancellation();
+      final second = deviceRecognizePageGlitch(
+        '${fake.root.path}/p1.png',
+        cancellation: cancellation,
+      );
+      final third = deviceRecognizePageGlitch('${fake.root.path}/p2.png');
+      for (var i = 0; i < 500 && fake.detected.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(fake.detected, ['p0.png']);
+      cancellation.cancel();
+      fake.gates['p0.png']!.complete();
+      expect((await first).single.text, 'p0');
+      await expectLater(second, throwsA(isA<GlitchRequestCancelled>()));
+      expect((await third).single.text, 'p2');
+      expect(fake.detected, ['p0.png', 'p2.png']);
+      expect(fake.interleaved, 0);
+    },
+  );
 }

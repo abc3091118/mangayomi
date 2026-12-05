@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,6 +212,31 @@ void main() {
       isTrue,
     );
   });
+
+  test(
+    'a large entry is extracted and verified without loading it whole',
+    () async {
+      final big = Uint8List(96 << 20);
+      final zipFile = File('${root.path}/big.zip');
+      final encoder = ZipFileEncoder()..create(zipFile.path);
+      encoder.addArchiveFile(ArchiveFile.bytes('weights.bin', big));
+      await encoder.close();
+      final spec = {
+        'files': {
+          'weights.bin': {
+            'size': big.length,
+            'sha256': sha256.convert(big).toString(),
+          },
+        },
+      };
+      final staged = Directory('${root.path}/staged');
+      final before = ProcessInfo.currentRss;
+      extractUpscaleModelGlitch((zipFile.path, staged.path, spec));
+      expect(verifyUpscaleModelGlitch((staged.path, spec)), isTrue);
+      expect(ProcessInfo.currentRss - before, lessThan(big.length ~/ 2));
+      expect(File('${staged.path}/weights.bin').lengthSync(), big.length);
+    },
+  );
 
   test('cancel cleans partial data and retry succeeds', () async {
     final started = Completer<void>();

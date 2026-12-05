@@ -22,11 +22,12 @@ import 'package:mangayomi/glitch/services/upscale/remote_upscale_glitch.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/glitch/services/upscale/upscale_glitch.dart'
     show titleReaderSettingsChangedGlitch;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 const _channel = MethodChannel('glitch/page_translate');
 
-bool get pageTranslatePlatformGlitch =>
+bool pageTranslatePlatformGlitch =
     Platform.isIOS || Platform.isMacOS || Platform.isAndroid;
 
 Future<bool> pageTranslateSupportedGlitch() async {
@@ -488,6 +489,20 @@ final effectivePageTranslateProviderGlitch =
     });
 
 final _inFlight = <String, _PageTranslation>{};
+var _generation = 0;
+
+Future<void> clearPageTranslateCacheGlitch() async {
+  _generation++;
+  final dir = Directory(
+    '${(await getApplicationSupportDirectory()).path}/glitch_translate',
+  );
+  if (!await dir.exists()) return;
+  await for (final entry in dir.list()) {
+    if (p.basename(entry.path) != 'downloads_baseline.json') {
+      await entry.delete(recursive: true);
+    }
+  }
+}
 
 class _PageTranslation {
   final cancellation = GlitchRequestCancellation();
@@ -619,6 +634,7 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
   if (existing != null) return existing.join(key, cancellation, onStage);
   final work = _PageTranslation();
   _inFlight[key] = work;
+  final generation = _generation;
   work.result = Future<List<TranslatedBlockGlitch>>.sync(() async {
     try {
       if (cloud) await aiApiSettingGlitch.load();
@@ -685,9 +701,11 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
                 lang: source,
               );
         work.cancellation.throwIfCancelled();
-        await _writeJsonGlitch(ocrCache!, [
-          for (final b in blocks) b.toJson(),
-        ], work);
+        if (generation == _generation) {
+          await _writeJsonGlitch(ocrCache!, [
+            for (final b in blocks) b.toJson(),
+          ], work);
+        }
       }
       final detectedText = blocks.isNotEmpty;
       blocks = blocks.where((block) => block.text.trim().isNotEmpty).toList();
@@ -738,7 +756,11 @@ Future<List<TranslatedBlockGlitch>> translatePageGlitch(
           ),
       ];
       work.cancellation.throwIfCancelled();
-      await _writeJsonGlitch(cache, [for (final b in result) b.toJson()], work);
+      if (generation == _generation) {
+        await _writeJsonGlitch(cache, [
+          for (final b in result) b.toJson(),
+        ], work);
+      }
       return result;
     } finally {
       if (identical(_inFlight[key], work)) _inFlight.remove(key);

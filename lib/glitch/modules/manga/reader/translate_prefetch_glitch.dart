@@ -8,6 +8,7 @@ import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 
@@ -106,13 +107,34 @@ class TranslatePrefetchGlitch {
     required Locale locale,
     required int start,
   }) {
-    reset(_active == null || _active! < start || _active! > start + amount);
+    if (!identical(setting, _setting) ||
+        locale != _locale ||
+        amount != _amount) {
+      reset();
+    } else {
+      final active = _active;
+      if (active != null && (active < start || active > start + amount)) {
+        _cancellation?.cancel();
+        _cancellation = null;
+      }
+      bool stale(int i) =>
+          i <= start ||
+          i > start + amount ||
+          _stages[i] == TranslateStageGlitch.failed;
+      _pending.removeWhere((i, _) => stale(i));
+      _resolved.removeWhere((i, _) => stale(i));
+      _stages.removeWhere((i, _) => stale(i));
+    }
     _owner = this;
     _amount = amount;
     _setting = setting;
     _locale = locale;
     _start = start;
     _publish();
+    if (setting?.enabled == true &&
+        setting?.ocr == PageTranslateSettingGlitch.ocrDevice) {
+      unawaited(deviceOcrWarmUpGlitch());
+    }
   }
 
   void beginSession(WidgetRef ref, int start, int? mangaId) => configure(
@@ -147,12 +169,10 @@ class TranslatePrefetchGlitch {
 
   int aheadFor(int ahead) => active ? max(ahead, _amount) : ahead;
 
-  void reset([bool cancel = true]) {
+  void reset() {
     _generation++;
-    if (cancel) {
-      _cancellation?.cancel();
-      _cancellation = null;
-    }
+    _cancellation?.cancel();
+    _cancellation = null;
     _amount = 0;
     _pending.clear();
     _resolved.clear();

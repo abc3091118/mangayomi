@@ -294,6 +294,11 @@ List<String> _segments(
   return output;
 }
 
+class AiApiRateLimitedGlitch extends HttpException {
+  const AiApiRateLimitedGlitch(this.retryAfter) : super('ai_api_rate_limited');
+  final Duration? retryAfter;
+}
+
 Future<String> _chat(
   String provider,
   String key,
@@ -331,12 +336,17 @@ Future<String> _chat(
       cancellation: cancellation,
       timeout: timeout,
     );
-    if (status == 429 && attempt == 0) {
+    if (status == 429) {
       final after = headers.value('retry-after');
       final seconds = after == null
           ? null
           : int.tryParse(after) ??
                 HttpDate.parse(after).difference(DateTime.now()).inSeconds;
+      if (attempt > 0) {
+        throw AiApiRateLimitedGlitch(
+          seconds == null ? null : Duration(seconds: seconds),
+        );
+      }
       await Future<void>.delayed(
         Duration(seconds: (seconds ?? 5).clamp(1, 30)),
       );
@@ -344,9 +354,7 @@ Future<String> _chat(
       continue;
     }
     if (status != HttpStatus.ok) {
-      throw HttpException(
-        status == 429 ? 'ai_api_rate_limited' : 'ai_api_http_$status',
-      );
+      throw HttpException('ai_api_http_$status');
     }
     return _reply(provider, reply);
   }

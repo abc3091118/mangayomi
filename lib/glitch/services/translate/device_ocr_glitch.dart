@@ -9,6 +9,8 @@ import 'package:mangayomi/glitch/services/isolate_service_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/model_store_glitch.dart';
 import 'package:mangayomi/glitch/services/upscale/npu_prepare_glitch.dart';
+import 'package:mangayomi/repositories/db_write_queue.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 
 const deviceOcrRevisionGlitch = 1;
 const deviceOcrModelModeGlitch = 20;
@@ -21,10 +23,14 @@ const deviceOcrDetSizeGlitch = (width: 1088, height: 1536);
 
 MethodChannel deviceOcrChannelGlitch = const MethodChannel('glitch/page_ocr');
 
-bool get deviceOcrPlatformGlitch =>
+bool deviceOcrPlatformGlitch =
     Platform.isIOS || Platform.isAndroid || Platform.isMacOS;
 
 Future<bool>? _supported;
+
+UpscaleModelStoreGlitch deviceOcrStoreGlitch = UpscaleModelStoreGlitch.instance;
+
+DbWriteQueue deviceOcrTurnGlitch = DbWriteQueue();
 
 Future<bool> deviceOcrSupportedGlitch() => _supported ??= () async {
   if (!deviceOcrPlatformGlitch) return false;
@@ -44,8 +50,7 @@ Future<String?> _npuDirGlitch() async =>
 Future<bool> deviceOcrReadyGlitch() async =>
     await deviceOcrSupportedGlitch() &&
     await _npuDirGlitch() != null &&
-    await UpscaleModelStoreGlitch.instance.pathFor(deviceOcrModelModeGlitch) !=
-        null;
+    await deviceOcrStoreGlitch.pathFor(deviceOcrModelModeGlitch) != null;
 
 class DeviceOcrBundleGlitch {
   DeviceOcrBundleGlitch(this.dir, this.vocab, this.posGrid, this.config);
@@ -73,11 +78,38 @@ class DeviceOcrBundleGlitch {
       );
 }
 
+Future<void> deviceOcrWarmUpGlitch() => deviceOcrTurnGlitch.run(() async {
+  if (!await deviceOcrSupportedGlitch()) return;
+  final store = deviceOcrStoreGlitch;
+  final dir = await store.acquire(deviceOcrModelModeGlitch);
+  if (dir == null) return;
+  try {
+    final npu = await _npuDirGlitch();
+    if (npu == null) return;
+    await deviceOcrChannelGlitch.invokeMethod<String?>('load', {
+      'dir': dir,
+      'npu': npu,
+    });
+  } on PlatformException {
+    return;
+  } finally {
+    store.release(deviceOcrModelModeGlitch);
+  }
+});
+
 Future<List<TextBlockGlitch>> deviceRecognizePageGlitch(
   String path, {
   GlitchRequestCancellation? cancellation,
-}) async {
-  final store = UpscaleModelStoreGlitch.instance;
+}) => deviceOcrTurnGlitch.run(() {
+  cancellation?.throwIfCancelled();
+  return _recognizePageGlitch(path, cancellation);
+});
+
+Future<List<TextBlockGlitch>> _recognizePageGlitch(
+  String path,
+  GlitchRequestCancellation? cancellation,
+) async {
+  final store = deviceOcrStoreGlitch;
   final dir = await store.acquire(deviceOcrModelModeGlitch);
   if (dir == null) throw const HttpException('ocr_model_missing');
   try {
@@ -90,6 +122,8 @@ Future<List<TextBlockGlitch>> deviceRecognizePageGlitch(
         await channel.invokeMethod<String?>('load', {'dir': dir, 'npu': npu}) ??
         'coreml';
     cancellation?.throwIfCancelled();
+    final stages = <String, int>{'load': _sinceGlitch(started)};
+    var mark = DateTime.now();
     final det = (await channel.invokeMethod<Map>('detect', {
       'source': path,
       'width': deviceOcrDetSizeGlitch.width,
@@ -106,6 +140,8 @@ Future<List<TextBlockGlitch>> deviceRecognizePageGlitch(
       height,
     ));
     if (rects.length > 256) throw const HttpException('too_many_text_regions');
+    stages['detect'] = _sinceGlitch(mark);
+    var steps = 0;
     final lines = <(List<double>, String)>[];
     for (var start = 0; start < rects.length; start += 16) {
       cancellation?.throwIfCancelled();
@@ -129,24 +165,31 @@ Future<List<TextBlockGlitch>> deviceRecognizePageGlitch(
         sizes.add([t.tw, t.th]);
         shapes.add((t.nh, t.nw));
       }
+      mark = DateTime.now();
       final pixels = (await channel.invokeMethod<List>('crops', {
         'source': path,
         'rects': crops,
         'sizes': sizes,
       }))!.cast<Uint8List>();
+      stages['crops'] = (stages['crops'] ?? 0) + _sinceGlitch(mark);
       for (var i = 0; i < batch.length; i++) {
         cancellation?.throwIfCancelled();
         final (nh, nw) = shapes[i];
+        mark = DateTime.now();
         final inputs = await compute(prefillInputsGlitch, (
           pixels[i],
           nh,
           nw,
           bundle.posGrid,
         ));
+        stages['inputs'] = (stages['inputs'] ?? 0) + _sinceGlitch(mark);
+        mark = DateTime.now();
         var token = await channel.invokeMethod<int>('prefill', {
           ...inputs,
           'bos': bundle.bos,
         });
+        stages['prefill'] = (stages['prefill'] ?? 0) + _sinceGlitch(mark);
+        mark = DateTime.now();
         final tokens = <int>[];
         final valid = (nh + 1) ~/ 2 * ((nw + 1) ~/ 2);
         final mask = Float32List(deviceOcrCacheGlitch);
@@ -170,13 +213,15 @@ Future<List<TextBlockGlitch>> deviceRecognizePageGlitch(
             'mask': mask,
             'slot': slot,
           });
+          steps++;
         }
+        stages['decode'] = (stages['decode'] ?? 0) + _sinceGlitch(mark);
         lines.add((batch[i], decodeTokensGlitch(bundle, tokens)));
       }
     }
     final blocks = groupOcrLinesGlitch(lines, width, height);
-    debugPrint(
-      '[GlitchOcr] $backend ${DateTime.now().difference(started).inMilliseconds} ms, ${rects.length} regions, ${blocks.length} blocks',
+    AppLogger.log(
+      '[GlitchOcr] $backend ${DateTime.now().difference(started).inMilliseconds} ms, ${rects.length} regions, ${blocks.length} blocks, $steps steps, $stages',
     );
     if (blocks.isEmpty) return const [];
     final plain = (await channel.invokeMethod<List>('plain', {
@@ -204,6 +249,9 @@ Future<List<TextBlockGlitch>> deviceRecognizePageGlitch(
     store.release(deviceOcrModelModeGlitch);
   }
 }
+
+int _sinceGlitch(DateTime mark) =>
+    DateTime.now().difference(mark).inMilliseconds;
 
 List<List<double>> dbBoxesGlitch(
   (Float32List, int, int, int, int) args, {

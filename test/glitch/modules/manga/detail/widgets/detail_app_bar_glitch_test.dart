@@ -108,7 +108,7 @@ void main() {
       expect(find.byType(ShioriSwitchRow), findsOneWidget);
       expect(find.text('Source language'), findsOneWidget);
       expect(find.text('Translation language'), findsOneWidget);
-      await tester.tap(find.text('Assistant translation'));
+      await tester.tap(find.text('Translation'));
       final enabledBy = DateTime.now().add(const Duration(seconds: 20));
       while (DateTime.now().isBefore(enabledBy) &&
           container

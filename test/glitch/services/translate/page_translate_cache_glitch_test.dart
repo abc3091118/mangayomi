@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mangayomi/glitch/services/translate/ai_api_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/download_translate_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
@@ -135,6 +136,27 @@ void main() {
       Directory('${directory.path}/glitch_translate/ocr-v1').listSync(),
       hasLength(1),
     );
+  });
+
+  test('clearing the cache recognizes and translates again', () async {
+    await run('ko');
+    await run('ko');
+    expect(recognized, 1);
+    expect(translated, 1);
+    final markers = Directory('${directory.path}/glitch_translate/chapters-v2')
+      ..createSync(recursive: true);
+    final baseline = File(
+      '${directory.path}/glitch_translate/downloads_baseline.json',
+    )..writeAsStringSync('[3]');
+    await clearPageTranslateCacheGlitch();
+    expect(markers.existsSync(), isFalse);
+    expect(baseline.readAsStringSync(), '[3]');
+    baseline.deleteSync();
+    await clearDownloadTranslationsGlitch();
+    expect(baseline.existsSync(), isFalse, reason: 'no baseline is invented');
+    await run('ko');
+    expect(recognized, 2);
+    expect(translated, 2);
   });
 
   test('settings keep old assistant flags and new fields apart', () {

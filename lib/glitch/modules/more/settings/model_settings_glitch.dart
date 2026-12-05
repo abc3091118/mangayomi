@@ -1,6 +1,5 @@
 import 'package:mangayomi/utils/extensions/others.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
@@ -10,6 +9,9 @@ import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 
 import 'dart:io';
+
+import 'package:mangayomi/glitch/modules/manga/reader/neural_engine_tile_glitch.dart';
+import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
 
 class ModelSettingsScreenGlitch extends ConsumerWidget {
   const ModelSettingsScreenGlitch({super.key});
@@ -72,6 +74,11 @@ class ModelSettingsScreenGlitch extends ConsumerWidget {
                   store,
                 ),
               ],
+            ),
+          if (NeuralEngineGlitch.android && NeuralEngineGlitch.platform)
+            const ShioriSettingsGroup(
+              title: 'NPU',
+              children: [NpuPrepareTileGlitch()],
             ),
         ],
       ),
@@ -152,15 +159,4 @@ class ModelSettingsScreenGlitch extends ConsumerWidget {
             },
     );
   }
-}
-
-class ModelSettingsTileGlitch extends StatelessWidget {
-  const ModelSettingsTileGlitch({super.key});
-  @override
-  Widget build(BuildContext context) => ShioriSettingRow(
-    title: Localizations.localeOf(context).languageCode == 'ko'
-        ? '모델 설정'
-        : 'Model settings',
-    onTap: () => context.push('/glitchModels'),
-  );
 }

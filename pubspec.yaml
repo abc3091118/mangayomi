@@ -2,7 +2,7 @@ name: mangayomi
 description: Free and open source manga reader and anime streaming
   cross-plateform app inspired by Tachiyomi and Aniyomi.
 publish_to: "none"
-version: 0.9.502+13216 # GLITCH
+version: 0.9.506+13238 # GLITCH
 
 environment:
   sdk: ^3.14.0
@@ -172,6 +172,16 @@ flutter:
       platforms: [windows]
     - path: assets/fonts/
       platforms: [android]
+    - path: assets/ocr_spec_glitch/
+      platforms: [ios, macos]
+    - path: assets/ocr_spec_glitch/nova_decode.mlpackage/
+      platforms: [ios, macos]
+    - path: assets/ocr_spec_glitch/nova_decode.mlpackage/Data/com.apple.CoreML/
+      platforms: [ios, macos]
+    - path: assets/ocr_spec_glitch/nova_prefill.mlpackage/
+      platforms: [ios, macos]
+    - path: assets/ocr_spec_glitch/nova_prefill.mlpackage/Data/com.apple.CoreML/
+      platforms: [ios, macos]
     # GLITCH
     - assets/trackers_icons/
     - assets/app_icons/

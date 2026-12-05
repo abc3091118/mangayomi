@@ -6,6 +6,7 @@ import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_
 import 'package:mangayomi/glitch/modules/more/data_and_storage/providers/glitch_settings_restore_glitch.dart';
 import 'package:mangayomi/glitch/providers/always_show_bars_glitch.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
+import 'package:mangayomi/glitch/providers/ocr_preload_setting_glitch.dart';
 import 'package:mangayomi/glitch/providers/fit_resize_glitch.dart';
 import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
 import 'package:mangayomi/glitch/providers/player_input_glitch.dart';
@@ -61,6 +62,7 @@ void main() {
       SeekHideGlitch.load(),
       NeuralEngineGlitch.store.load(),
       DownloadTranslateSettingGlitch.load(),
+      OcrPreloadSettingGlitch.load(),
       AlwaysShowBarsGlitch.load(),
       PlayerInputGlitch.load(),
     ]);
@@ -72,6 +74,7 @@ void main() {
       'glitch_seek_hide',
       'glitch_neural_engine',
       'glitch_download_translate',
+      'glitch_ocr_preload',
     ]) {
       File('${source.path}/$name').writeAsStringSync('true');
     }
@@ -90,7 +93,7 @@ void main() {
     File('${source.path}/glitch_source_exit.json')
         .writeAsStringSync('{"42":"node:home"}');
     final section = await backupGlitchSettingsGlitch(() async => source);
-    expect(section, hasLength(11));
+    expect(section, hasLength(12));
 
     await restoreGlitchSettingsGlitch(container.read(_ref), {
       'glitch': section,
@@ -109,6 +112,7 @@ void main() {
     expect(SeekHideGlitch.current, isTrue);
     expect(NeuralEngineGlitch.current, isTrue);
     expect(DownloadTranslateSettingGlitch.current, isTrue);
+    expect(OcrPreloadSettingGlitch.current, isTrue);
     expect(AlwaysShowBarsGlitch.current, {
       SystemBarsSurfaceGlitch.manga: true,
       SystemBarsSurfaceGlitch.player: false,

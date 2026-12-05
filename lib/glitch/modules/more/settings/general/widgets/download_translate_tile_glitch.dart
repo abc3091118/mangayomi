@@ -2,6 +2,7 @@ import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/glitch/providers/download_translate_setting_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
 import 'package:mangayomi/glitch/utils/toast_glitch.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,15 +18,19 @@ class DownloadTranslateTileGlitch extends ConsumerWidget {
       value:
           ref.watch(downloadTranslateSettingProviderGlitch).asData?.value ??
           false,
-      onChanged: (value) async {
-        try {
-          await ref
-              .read(downloadTranslateSettingProviderGlitch.notifier)
-              .set(value);
-        } catch (_) {
-          if (context.mounted) toastSaveFailedGlitch(context);
-        }
-      },
+      onChanged:
+          ref.watch(pageTranslateProviderGlitch).asData?.value.translator ==
+              PageTranslateSettingGlitch.translatorPlatform
+          ? null
+          : (value) async {
+              try {
+                await ref
+                    .read(downloadTranslateSettingProviderGlitch.notifier)
+                    .set(value);
+              } catch (_) {
+                if (context.mounted) toastSaveFailedGlitch(context);
+              }
+            },
     );
   }
 }

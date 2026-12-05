@@ -18,8 +18,20 @@ Future<void> showNovelTranslationSettingsGlitch(
 );
 
 class PageTranslateTilesGlitch extends ConsumerWidget {
-  const PageTranslateTilesGlitch({super.key, this.mangaId, this.novel = false});
-  final bool novel;
+  const PageTranslateTilesGlitch({super.key, this.mangaId, this.novel = false})
+    : manga = true,
+      common = true;
+  const PageTranslateTilesGlitch.manga({super.key})
+    : mangaId = null,
+      novel = false,
+      manga = true,
+      common = false;
+  const PageTranslateTilesGlitch.common({super.key})
+    : mangaId = null,
+      novel = false,
+      manga = false,
+      common = true;
+  final bool novel, manga, common;
   final int? mangaId;
 
   static String languageLabel(String code, bool ko) => switch (code) {
@@ -66,27 +78,32 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
                 : 'Applies to this series. Translations are saved automatically, including downloaded chapters.')
           : null,
       children: [
-        ShioriSwitchRow(
-          icon: Symbols.translate_rounded,
-          title: novel
-              ? (ko ? '어시스턴트 번역' : 'Assistant translation')
-              : (ko ? '오버레이 번역' : 'Overlay translation'),
-          value: value.enabled && (!novel || value.useAssistant),
-          onChanged: !setting.hasValue
-              ? null
-              : (enabled) => save(
-                  value.copyWith(
-                    enabled: enabled,
-                    translator:
-                        novel &&
-                            value.translator ==
-                                PageTranslateSettingGlitch.translatorPlatform
-                        ? PageTranslateSettingGlitch.translatorAssistant
-                        : value.translator,
+        if (manga)
+          ShioriSwitchRow(
+            icon: Symbols.translate_rounded,
+            title: novel
+                ? (ko ? '번역' : 'Translation')
+                : (ko ? '오버레이 번역' : 'Overlay translation'),
+            value:
+                value.enabled &&
+                (!novel ||
+                    value.translator !=
+                        PageTranslateSettingGlitch.translatorPlatform),
+            onChanged: !setting.hasValue
+                ? null
+                : (enabled) => save(
+                    value.copyWith(
+                      enabled: enabled,
+                      translator:
+                          novel &&
+                              value.translator ==
+                                  PageTranslateSettingGlitch.translatorPlatform
+                          ? PageTranslateSettingGlitch.translatorAssistant
+                          : value.translator,
+                    ),
                   ),
-                ),
-        ),
-        if (!novel && deviceOcrPlatformGlitch)
+          ),
+        if (manga && !novel && deviceOcrPlatformGlitch)
           _choiceTile(
             context,
             title: ko ? '글자 인식' : 'Text recognition',
@@ -105,14 +122,11 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
               ShioriChoice(
                 PageTranslateSettingGlitch.ocrDevice,
                 ko ? '기기 (Nova)' : 'On device (Nova)',
-                subtitle: ko
-                    ? '모델 설정에서 OCR 모델을 내려받습니다.'
-                    : 'Download the OCR model in Model settings.',
               ),
             ],
             onPicked: (ocr) => save(value.copyWith(ocr: ocr)),
           ),
-        if (!novel && !deviceOcrPlatformGlitch)
+        if (manga && !novel && !deviceOcrPlatformGlitch)
           ShioriSwitchRow(
             title: ko ? '글리치 어시스턴트' : 'Glitch Assistant',
             value: PageTranslateSettingGlitch.isAssistant(value.ocr),
@@ -126,67 +140,77 @@ class PageTranslateTilesGlitch extends ConsumerWidget {
                     ),
                   ),
           ),
-        _choiceTile(
-          context,
-          title: ko ? '번역 수단' : 'Translator',
-          icon: Symbols.smart_toy_rounded,
-          current: value.translator,
-          enabled: setting.hasValue,
-          options: [
-            if (!novel)
+        if (manga && !novel && deviceOcrPlatformGlitch)
+          ShioriSettingRow(
+            title: ko ? '모델 설정' : 'Model settings',
+            icon: Symbols.deployed_code_rounded,
+            onTap: () => context.push('/glitchModels'),
+          ),
+        if (common)
+          _choiceTile(
+            context,
+            title: ko ? '번역 수단' : 'Translator',
+            icon: Symbols.smart_toy_rounded,
+            current: value.translator,
+            enabled: setting.hasValue,
+            options: [
+              if (!novel)
+                ShioriChoice(
+                  PageTranslateSettingGlitch.translatorPlatform,
+                  ko ? '기본' : 'Default',
+                ),
               ShioriChoice(
-                PageTranslateSettingGlitch.translatorPlatform,
-                ko ? '기본' : 'Default',
+                PageTranslateSettingGlitch.translatorAssistant,
+                ko ? '글리치 어시스턴트' : 'Glitch Assistant',
               ),
-            ShioriChoice(
-              PageTranslateSettingGlitch.translatorAssistant,
-              ko ? '글리치 어시스턴트' : 'Glitch Assistant',
-            ),
-            const ShioriChoice('openai', 'OpenAI'),
-            const ShioriChoice('claude', 'Claude'),
-          ],
-          onPicked: (translator) =>
-              save(value.copyWith(translator: translator)),
-        ),
-        ShioriSettingRow(
-          title: 'AI API',
-          icon: Symbols.key_rounded,
-          onTap: () => context.push('/glitchAiApi'),
-        ),
-        _languageTile(
-          context,
-          title: ko ? '원문 언어' : 'Source language',
-          current: value.source,
-          auto: ko ? '소스 언어' : 'Source setting',
-          codes: PageTranslateSettingGlitch.sources,
-          enabled: setting.hasValue,
-          onPicked: (code) => save(
-            PageTranslateSettingGlitch(
-              enabled: value.enabled,
-              source: code,
-              target: value.target,
-              ocr: value.ocr,
-              translator: value.translator,
+              const ShioriChoice('openai', 'OpenAI'),
+              const ShioriChoice('claude', 'Claude'),
+            ],
+            onPicked: (translator) =>
+                save(value.copyWith(translator: translator)),
+          ),
+        if (common)
+          ShioriSettingRow(
+            title: 'AI API',
+            icon: Symbols.key_rounded,
+            onTap: () => context.push('/glitchAiApi'),
+          ),
+        if (common)
+          _languageTile(
+            context,
+            title: ko ? '원문 언어' : 'Source language',
+            current: value.source,
+            auto: ko ? '소스 언어' : 'Source setting',
+            codes: PageTranslateSettingGlitch.sources,
+            enabled: setting.hasValue,
+            onPicked: (code) => save(
+              PageTranslateSettingGlitch(
+                enabled: value.enabled,
+                source: code,
+                target: value.target,
+                ocr: value.ocr,
+                translator: value.translator,
+              ),
             ),
           ),
-        ),
-        _languageTile(
-          context,
-          title: ko ? '번역 언어' : 'Translation language',
-          current: value.target,
-          auto: appLanguage,
-          codes: PageTranslateSettingGlitch.targets,
-          enabled: setting.hasValue,
-          onPicked: (code) => save(
-            PageTranslateSettingGlitch(
-              enabled: value.enabled,
-              source: value.source,
-              target: code,
-              ocr: value.ocr,
-              translator: value.translator,
+        if (common)
+          _languageTile(
+            context,
+            title: ko ? '번역 언어' : 'Translation language',
+            current: value.target,
+            auto: appLanguage,
+            codes: PageTranslateSettingGlitch.targets,
+            enabled: setting.hasValue,
+            onPicked: (code) => save(
+              PageTranslateSettingGlitch(
+                enabled: value.enabled,
+                source: value.source,
+                target: code,
+                ocr: value.ocr,
+                translator: value.translator,
+              ),
             ),
           ),
-        ),
         if (novel && mangaId != null)
           NovelTranslationCacheTileGlitch(mangaId: mangaId),
       ],

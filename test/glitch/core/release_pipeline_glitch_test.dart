@@ -33,10 +33,26 @@ void main() {
     expect(ci['build-android']['resource_group'], 'linux-shell-runner');
     expect(ci.containsKey('build-linux'), isFalse);
     final android = ci['build-android']['variables'];
-    expect(android['CARGO_BUILD_JOBS'], '1');
-    expect(android['CMAKE_BUILD_PARALLEL_LEVEL'], '1');
-    expect(android['GRADLE_OPTS'], contains('-Dorg.gradle.workers.max=1'));
-    expect(android['GRADLE_OPTS'], contains('-Dorg.gradle.parallel=false'));
+    expect(android['CARGO_BUILD_JOBS'], isNull);
+    expect(android['CMAKE_BUILD_PARALLEL_LEVEL'], isNull);
+    expect(android['GRADLE_OPTS'], contains('-Dorg.gradle.workers.max=4'));
+    for (final name in [
+      'build-android',
+      'build-macos',
+      'build-ios',
+      'build-windows',
+    ]) {
+      expect(ci[name]['cache'], isNull, reason: name);
+      expect(
+        ci[name]['variables'].toString(),
+        contains(
+          name == 'build-windows'
+              ? '-e .cargo -e .rustup -e .dart_tool -e build'
+              : r'$CI_BUILDS_DIR/mangayomi-glitch-tools/',
+        ),
+        reason: name,
+      );
+    }
     final sync = ci['live-sync-integration'];
     expect((sync['services'] as YamlList).map((service) => service['alias']), [
       'postgres',

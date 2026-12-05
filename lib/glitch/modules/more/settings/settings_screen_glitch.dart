@@ -1,5 +1,3 @@
-import 'model_settings_glitch.dart';
-
 import 'package:mangayomi/glitch/utils/locale_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/custom_fonts_screen_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/exit_sources_screen_glitch.dart';
@@ -43,6 +41,9 @@ import 'package:mangayomi/glitch/modules/more/settings/general/widgets/reader_ke
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/page_turn_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/anime/seek_hide_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/download_translate_tile_glitch.dart';
+import 'package:mangayomi/glitch/modules/more/settings/general/widgets/ocr_preload_tile_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
+import 'package:mangayomi/glitch/modules/reader_common/novel_translation_cache_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/download_ahead_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/grid_extent_tile_glitch.dart';
 import 'package:mangayomi/glitch/modules/more/settings/general/widgets/novel_defaults_tile_glitch.dart';
@@ -103,10 +104,20 @@ class GlitchSectionGlitch {
       '번역',
       'Translation',
       Symbols.translate_rounded,
-      () => const [
-        PageTranslateTilesGlitch(),
-        TranslatePrefetchAmountTileGlitch(),
-        DownloadTranslateTileGlitch(),
+      () => [
+        const PageTranslateTilesGlitch.common(),
+        const NovelTranslationCacheTileGlitch(),
+        Builder(
+          builder: (context) => ShioriSettingsGroup(
+            title: context.koGlitch ? '만화' : 'Manga',
+            children: [
+              const PageTranslateTilesGlitch.manga(),
+              if (deviceOcrPlatformGlitch) const OcrPreloadTileGlitch(),
+              const TranslatePrefetchAmountTileGlitch(),
+              const DownloadTranslateTileGlitch(),
+            ],
+          ),
+        ),
       ],
     ),
     GlitchSectionGlitch(
@@ -219,8 +230,6 @@ class GlitchSectionGlitch {
       Symbols.menu_book_rounded,
       () => const [
         MangaUpscaleTileGlitch(),
-        ModelSettingsTileGlitch(),
-        NpuPrepareTileGlitch(),
         NeuralEngineTileGlitch(),
         UpscalePrefetchAmountTileGlitch(),
         DownloadUpscaleTileGlitch(),
@@ -263,6 +272,11 @@ class GlitchSettingsScreen extends StatelessWidget {
               title: 'AI API',
               icon: Symbols.key_rounded,
               onTap: () => context.push('/glitchAiApi'),
+            ),
+            ListTileWidget(
+              title: ko ? '모델 설정' : 'Model settings',
+              icon: Symbols.deployed_code_rounded,
+              onTap: () => context.push('/glitchModels'),
             ),
             for (final section in GlitchSectionGlitch.all)
               GlitchSectionTileGlitch(section),

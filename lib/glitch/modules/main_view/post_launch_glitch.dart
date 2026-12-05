@@ -5,6 +5,7 @@ import 'package:mangayomi/glitch/modules/main_view/duo_system_bar_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/fit_resize_glitch.dart';
 import 'package:mangayomi/glitch/modules/manga/reader/upscale_limit_glitch.dart';
 import 'package:mangayomi/glitch/providers/neural_engine_glitch.dart';
+import 'package:mangayomi/glitch/providers/ocr_preload_setting_glitch.dart';
 import 'package:mangayomi/glitch/providers/player_input_glitch.dart';
 import 'package:mangayomi/glitch/providers/seek_hide_glitch.dart';
 import 'package:mangayomi/glitch/providers/skip_chapter_page_glitch.dart';
@@ -28,5 +29,6 @@ void postLaunchGlitch() {
     unawaited(CustomFontsGlitch.load());
     unawaited(DuoSystemBarGlitch.load());
     unawaited(NeuralEngineGlitch.load());
+    unawaited(deviceOcrPreloadGlitch());
   });
 }

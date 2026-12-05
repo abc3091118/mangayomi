@@ -279,7 +279,10 @@ class LiveSyncWorkerGlitch {
         (boot[3] as List).cast<CollectionSchema<dynamic>>(),
         directory: boot[1] as String,
         name: boot[2] as String,
-        maxSizeMiB: isarMaxSizeMiBGlitch,
+        maxSizeMiB: isarMaxSizeMiBGlitch(
+          boot[1] as String,
+          name: boot[2] as String,
+        ),
         compactOnLaunch: isarCompactConditionGlitch,
         inspector: false,
       );

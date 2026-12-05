@@ -3,12 +3,60 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mangayomi/glitch/modules/reader_common/page_translate_settings_glitch.dart';
+import 'package:mangayomi/glitch/services/translate/device_ocr_glitch.dart';
 import 'package:mangayomi/glitch/services/translate/page_translate_glitch.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shiori/shiori.dart';
 import 'package:mangayomi/glitch/services/live_sync/app_settings_glitch.dart';
 import 'package:mangayomi/glitch/services/live_sync/settings_glitch.dart';
 
+class _Setting extends PageTranslateNotifierGlitch {
+  @override
+  Future<PageTranslateSettingGlitch> build() async =>
+      const PageTranslateSettingGlitch(enabled: true);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  for (final novel in [false, true]) {
+    testWidgets('${novel ? 'novel' : 'manga'} sheet rows follow one order', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [pageTranslateProviderGlitch.overrideWith(_Setting.new)],
+          child: MaterialApp(
+            home: Scaffold(body: PageTranslateTilesGlitch(novel: novel)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final titles = [
+        novel ? 'Translation' : 'Overlay translation',
+        if (!novel && deviceOcrPlatformGlitch) ...[
+          'Text recognition',
+          'Model settings',
+        ],
+        if (!novel && !deviceOcrPlatformGlitch) 'Glitch Assistant',
+        'Translator',
+        'AI API',
+        'Source language',
+        'Translation language',
+      ];
+      final tops = [
+        for (final title in titles)
+          tester.getTopLeft(find.text(title).first).dy,
+      ];
+      expect(tops, [...tops]..sort(), reason: titles.join(' > '));
+      expect(
+        find.byType(ShioriSettingRow),
+        findsNWidgets(
+          titles.length - find.byType(ShioriSwitchRow).evaluate().length,
+        ),
+      );
+    });
+  }
   test('legacy Nova migration, explicit off and automatic languages survive saving', () async {
     final dir = Directory.systemTemp.createTempSync('translate-setting');
     final previous = PageTranslateSettingGlitch.file;
